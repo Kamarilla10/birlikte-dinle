@@ -136,12 +136,15 @@ io.on('connection', s => {
   });
   s.on('clear', () => { if (!r) return; r.queue = []; r.index = 0; r.playing = false; r.pos = 0; r.at = now(); send(); });
   s.on('shuffle', () => {
-    if (!r) return;
-    // çalan şarkı yerinde kalır, sadece sonrakiler karışır
-    for (let i = r.queue.length - 1; i > r.index + 1; i--) {
-      const j = r.index + 1 + Math.floor(Math.random() * (i - r.index));
-      [r.queue[i], r.queue[j]] = [r.queue[j], r.queue[i]];
+    if (!r || !r.queue.length) return;
+    // çalan şarkı en üste gelir, kalan hepsi karışır: hiçbir şarkı geride kalmaz
+    const rest = [...r.queue], head = r.index < rest.length ? rest.splice(r.index, 1) : [];
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [rest[i], rest[j]] = [rest[j], rest[i]];
     }
+    r.queue = [...head, ...rest];
+    if (head.length) r.index = 0; else jump(0);
     send();
   });
   s.on('move', (from, to, v) => {
@@ -156,8 +159,9 @@ io.on('connection', s => {
   s.on('toggle', () => { if (!r || !r.queue[r.index]) return; r.pos = pos(r); r.at = now(); r.playing = !r.playing; send(); });
   s.on('seek', t => { if (!r || !Number.isFinite(t)) return; r.pos = Math.max(0, t); r.at = now(); send(); });
   s.on('jump', i => { if (r && Number.isInteger(i) && r.queue[i]) { jump(i); send(); } });
-  s.on('ended', i => {
-    if (!r || i !== r.index) return;
+  s.on('ended', key => {
+    if (!r || key !== r.n + r.queue[r.index]) return;
+    const i = r.index;
     if (r.queue[i + 1]) jump(i + 1); else { r.index = r.queue.length; r.playing = false; r.pos = 0; }
     send();
   });

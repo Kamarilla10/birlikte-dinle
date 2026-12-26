@@ -138,9 +138,9 @@ function createPlayer() {
       onStateChange: e => {
         const d = player.getVideoData();
         if (d.title && titles[d.video_id] !== d.title) { titles[d.video_id] = d.title; draw(); }
-        if (e.data === YT.PlayerState.ENDED) socket.emit('ended', state.index);
+        if (e.data === YT.PlayerState.ENDED && loaded?.endsWith(d.video_id)) socket.emit('ended', loaded);
       },
-      onError: () => { $('info').textContent = 'Bu parça burada çalınamıyor, atlanıyor.'; socket.emit('ended', state.index); }
+      onError: () => { $('info').textContent = 'Bu parça burada çalınamıyor, atlanıyor.'; socket.emit('ended', loaded); }
     }
   });
 }
@@ -378,6 +378,6 @@ $('add').onclick = () => {
 $('link').onkeydown = e => { if (e.key === 'Enter') $('add').click(); };
 $('vol').oninput = e => { if (ready) { player.unMute(); player.setVolume(+e.target.value); } };
 $('play').onclick = () => socket.emit('toggle');
-$('next').onclick = () => socket.emit('ended', state.index);
+$('next').onclick = () => socket.emit('ended', state.n + state.queue[state.index]);
 $('copy').onclick = () => navigator.clipboard?.writeText(location.href).then(() => $('info').textContent = 'Link kopyalandı.');
 </script></body></html>
