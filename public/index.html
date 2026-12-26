@@ -75,7 +75,10 @@ ol{scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
     <div class="row ctl"><button id="play" aria-label="Oynat veya duraklat">⏯</button><button id="next" aria-label="Sonraki">⏭</button></div>
     <div class="row"><label for="vol">Ses</label><input id="vol" type="range" min="0" max="100" value="70"></div>
   </section>
-  <section><h2>Sıradakiler</h2><div class="row" style="margin:0 0 10px"><button id="shuffle">Karıştır</button><button id="clear">Tümünü temizle</button></div><ol id="list"></ol></section>
+  <section><h2>Sıradakiler</h2><div class="row" style="margin:0 0 10px"><button id="shuffle">Karıştır</button><button id="clear">Tümünü temizle</button></div><ol id="list"></ol>
+    <h2 style="margin-top:18px">Listelerim</h2>
+    <div class="search" style="margin-bottom:8px"><input id="plname" maxlength="30" placeholder="Liste adı"><button id="plsave">Sırayı kaydet</button></div>
+    <ol id="lists"></ol></section>
   </div>
 </main>
 <script src="/socket.io/socket.io.js"></script>
@@ -233,6 +236,50 @@ let saved = false;
 try { saved = !!localStorage.getItem('eco'); } catch {}
 setEco(saved);
 $('eco').onclick = () => setEco(!document.body.classList.contains('eco'));
+// Kayıtlı listeler: bu cihazın tarayıcısında saklanır
+function readLists() {
+  try { return JSON.parse(localStorage.getItem('playlists')) || []; } catch { return []; }
+}
+function writeLists(all) {
+  try { localStorage.setItem('playlists', JSON.stringify(all)); }
+  catch { $('info').textContent = 'Liste kaydedilemedi, tarayıcı izin vermiyor.'; return false; }
+  drawLists(); return true;
+}
+function drawLists() {
+  const rows = readLists().map(p => {
+    const li = document.createElement('li'), label = document.createElement('span'), del = document.createElement('button');
+    label.textContent = '▶ ' + p.name + ' (' + p.songs.length + ' şarkı)';
+    del.textContent = '✕'; del.ariaLabel = p.name + ' listesini sil';
+    del.style.cssText = 'margin-left:auto;padding:4px 10px';
+    del.onclick = e => {
+      e.stopPropagation();
+      if (confirm('"' + p.name + '" listesi silinsin mi?')) writeLists(readLists().filter(x => x.name !== p.name));
+    };
+    li.onclick = () => {
+      if (state?.queue.length && !confirm('Sıradakiler herkes için silinip "' + p.name + '" çalınsın mı?')) return;
+      p.songs.forEach(x => { if (x.title) titles[x.id] = x.title; });
+      socket.emit('clear');
+      socket.emit('add', p.songs.map(x => x.id));
+      $('info').textContent = '"' + p.name + '" çalınıyor.';
+    };
+    li.append(label, del);
+    return li;
+  });
+  if (!rows.length) { const li = document.createElement('li'); li.textContent = 'Kayıtlı liste yok.'; rows.push(li); }
+  $('lists').replaceChildren(...rows);
+}
+$('plsave').onclick = () => {
+  const name = $('plname').value.trim();
+  if (!name) return $('info').textContent = 'Önce liste adı yaz.';
+  if (!state?.queue.length) return $('info').textContent = 'Kaydetmek için sıraya şarkı ekle.';
+  const all = readLists(), old = all.findIndex(x => x.name === name);
+  if (old >= 0 && !confirm('"' + name + '" zaten var. Üzerine yazılsın mı?')) return;
+  const entry = { name, songs: state.queue.map(id => ({ id, title: titles[id] || '' })) };
+  if (old >= 0) all[old] = entry; else all.push(entry);
+  if (writeLists(all)) { $('plname').value = ''; $('info').textContent = '"' + name + '" kaydedildi.'; }
+};
+$('plname').onkeydown = e => { if (e.key === 'Enter') $('plsave').click(); };
+drawLists();
 $('shuffle').onclick = () => socket.emit('shuffle');
 $('clear').onclick = () => { if (confirm('Sıradaki tüm şarkılar herkes için silinsin mi?')) socket.emit('clear'); };
 let scrubbing = false;
@@ -251,56 +298,4 @@ $('vol').oninput = e => { if (ready) { player.unMute(); player.setVolume(+e.targ
 $('play').onclick = () => socket.emit('toggle');
 $('next').onclick = () => socket.emit('ended', state.index);
 $('copy').onclick = () => navigator.clipboard?.writeText(location.href).then(() => $('info').textContent = 'Link kopyalandı.');
-</script><script>
-// Arka plan aynı; müzik çalarken dalgaların çizgisi kıvrılarak akar. Sayfa yerinden oynamaz.
-(() => {
-  const bg = $('bg'), found = getComputedStyle(bg).backgroundImage.match(/url\("data:image\/svg\+xml,([^"]+)"\)/);
-  if (!found) return;
-  const paths = decodeURIComponent(found[1]).match(/ d='M[^']+'/g).map(m => m.slice(4, -1));
-  // Her dalganın üst çizgisini noktalara ayır
-  const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  const waves = paths.map(d => {
-    probe.setAttribute('d', d.slice(0, d.indexOf('V')));
-    const length = probe.getTotalLength();
-    const points = Array.from({ length: 121 }, (_, i) => probe.getPointAtLength(length * i / 120));
-    return { points, top: Math.min(...points.map(p => p.y)) };
-  });
-  const view = document.createElement('canvas');
-  view.width = 1440; view.height = 900;
-  view.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover';
-  const g = view.getContext('2d');
-  waves.forEach(w => {
-    w.fill = g.createLinearGradient(0, w.top, 0, 1200);
-    [[0, '#8a4fc0'], [.06, '#5a268a'], [.22, '#260c41'], [.5, '#090212']].forEach(s => w.fill.addColorStop(...s));
-  });
-  const paint = (flow, size) => {
-    g.shadowColor = 'transparent';
-    g.fillStyle = '#1a0830'; g.fillRect(0, 0, 1440, 900);
-    g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 32; g.shadowOffsetY = -14;
-    waves.forEach((w, i) => {
-      g.beginPath();
-      w.points.forEach(p => g.lineTo(p.x, p.y + size * Math.sin(p.x * .009 - flow + i * .9)));
-      g.lineTo(1540, 1200); g.lineTo(-100, 1200);
-      g.fillStyle = w.fill; g.fill();
-    });
-  };
-  paint(0, 0);
-  bg.append(view);
-  let energy = 0, flow = 0, last = 0;
-  const frame = now => {
-    requestAnimationFrame(frame);
-    const dt = Math.min((now - last) / 1000, .05); last = now;
-    if (document.body.classList.contains('eco')) return;
-    const playing = ready && player.getPlayerState() === 1;
-    if (!playing && !energy) return;
-    energy += ((playing ? 1 : 0) - energy) * .03;
-    if (!playing && energy < .005) energy = 0;
-    flow += dt * 2.5;
-    const song = ready ? player.getCurrentTime() || 0 : 0;
-    const pulse = 1 + .2 * Math.sin(song * Math.PI * 2); // yumuşak nabız
-    paint(flow, 22 * energy * pulse);
-  };
-  requestAnimationFrame(frame);
-})();
-</script>
-</body></html>
+</script></body></html>
