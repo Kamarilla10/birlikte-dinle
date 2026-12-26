@@ -7,7 +7,27 @@ app.use(express.static(__dirname + '/public'));
 const rooms = new Map();
 const now = () => Date.now();
 const pos = r => r.pos + (r.playing ? (now() - r.at) / 1000 : 0);
-const snap = r => ({ n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), people: r.people });
+// Şarkı adları YouTube oEmbed'den alınır (anahtar ve kota gerektirmez)
+const names = new Map();
+async function fetchNames(r, done) {
+  if (r.naming) return;
+  r.naming = true;
+  let missing;
+  while ((missing = [...new Set(r.queue.filter(v => !names.has(v)))].slice(0, 8)).length) {
+    await Promise.all(missing.map(async v => {
+      let title = '';
+      try {
+        const res = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v), { signal: AbortSignal.timeout(5000) });
+        if (res.ok) title = (await res.json()).title;
+      } catch {}
+      names.set(v, title);
+    }));
+    done();
+  }
+  r.naming = false;
+}
+const titlesOf = q => Object.fromEntries(q.filter(v => names.get(v)).map(v => [v, names.get(v)]));
+const snap = r => ({ titles: titlesOf(r.queue), n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), people: r.people });
 
 const list = () => [...rooms].map(([id, r]) => ({ id, name: r.name, locked: !!r.pass, people: r.people }));
 const lobby = () => io.emit('rooms', list());
@@ -27,7 +47,11 @@ async function search(q) {
 
 io.on('connection', s => {
   let id, r, wrong = 0;
-  const send = () => io.to(id).emit('state', snap(r));
+  const send = () => {
+    const room = r, key = id, emit = () => io.to(key).emit('state', snap(room));
+    emit();
+    fetchNames(room, emit);
+  };
   const jump = i => { r.n = (r.n || 0) + 1; r.index = i; r.pos = 0; r.at = now(); r.playing = true; };
   s.emit('rooms', list());
 
