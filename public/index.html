@@ -95,7 +95,7 @@ section{backdrop-filter:none;background:#1c0b2ee6}
     <h2 style="margin-top:18px">Listelerim</h2>
     <div class="search" style="margin-bottom:8px"><input id="plname" maxlength="30" placeholder="Liste adı"><button id="plsave">Sırayı kaydet</button></div>
     <ol id="lists"></ol></section>
-  <section id="chat"><h2>Sohbet</h2><div id="msgs" aria-live="polite"></div>
+  <section id="chat"><h2>Sohbet <button id="ding" style="padding:4px 10px;font-size:.8rem;margin-left:8px"></button></h2><div id="msgs" aria-live="polite"></div>
     <div class="say"><input id="nick" maxlength="20" placeholder="Adın"><input id="msg" maxlength="300" placeholder="Mesaj yaz"><button id="send">Gönder</button></div>
   </section>
   </div>
@@ -330,7 +330,20 @@ let scrubbing = false;
 const target = () => (player.getDuration() || 0) * $('bar').value / 1000;
 $('bar').oninput = () => { if (!ready) return; scrubbing = true; $('time').textContent = clock(target()) + ' / ' + clock(player.getDuration() || 0); };
 $('bar').onchange = () => { scrubbing = false; if (ready && player.getDuration()) socket.emit('seek', target()); };
-let unread = 0;
+let unread = 0, audio, sound = true;
+try { sound = localStorage.getItem('ding') !== '0'; } catch {}
+const dingLabel = () => { $('ding').textContent = sound ? '🔔 Ses açık' : '🔕 Ses kapalı'; };
+// tarayıcı ses için önce bir dokunuş ister
+addEventListener('pointerdown', () => { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); });
+function beep() {
+  if (!sound || audio?.state !== 'running') return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.frequency.value = 880;
+  g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.001, t + .18);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .2);
+}
+dingLabel();
+$('ding').onclick = () => { sound = !sound; dingLabel(); try { localStorage.setItem('ding', sound ? '1' : '0'); } catch {} };
 const badge = () => { $('tochat').textContent = 'Sohbet' + (unread ? ' (' + unread + ')' : ''); };
 const chatSeen = () => { const b = $('chat').getBoundingClientRect(); return !document.hidden && b.top < innerHeight - 60 && b.bottom > 0; };
 function bubble(m) {
@@ -343,7 +356,7 @@ function bubble(m) {
   $('msgs').scrollTop = $('msgs').scrollHeight;
 }
 socket.on('history', all => { $('tochat').hidden = false; badge(); $('msgs').replaceChildren(); all.forEach(bubble); });
-socket.on('chat', m => { bubble(m); if (!chatSeen()) { unread++; badge(); } });
+socket.on('chat', m => { bubble(m); if (m.name !== $('nick').value.trim()) beep(); if (!chatSeen()) { unread++; badge(); } });
 addEventListener('scroll', () => { if (unread && chatSeen()) { unread = 0; badge(); } });
 $('tochat').onclick = () => { unread = 0; badge(); $('chat').scrollIntoView({ behavior: 'smooth' }); };
 try { $('nick').value = localStorage.getItem('nick') || ''; } catch {}
