@@ -34,9 +34,11 @@ li img{width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none}
 #rooms li{justify-content:space-between}
 #results{margin:-8px 0 18px;max-height:340px}#results:empty{display:none}
 #results li{background:var(--card);margin-bottom:6px}
+.eco #bg{display:none}
+.eco #player{display:block;width:356px;max-width:100%;height:200px;margin:0 auto;box-shadow:none}
 </style></head><body>
 <div id="bg"></div>
-<header><h1>♫ Birlikte Dinle</h1><div><button id="home">Odalar</button> <button id="copy" hidden>Davet linki</button></div></header>
+<header><h1>♫ Birlikte Dinle</h1><div><button id="home">Odalar</button> <button id="eco"></button> <button id="copy" hidden>Davet linki</button></div></header>
 <p id="info">Bir oda seç ya da yeni oda oluştur.</p>
 <div id="lobby">
   <div class="search"><input id="rname" maxlength="30" placeholder="Oda adı"><input id="rpass" type="password" maxlength="30" placeholder="Şifre (isteğe bağlı)"><button id="create">Oda oluştur</button></div>
@@ -53,7 +55,7 @@ li img{width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none}
     <div class="row ctl"><button id="back" aria-label="10 saniye geri">−10</button><button id="play" aria-label="Oynat veya duraklat">⏯</button><button id="fwd" aria-label="10 saniye ileri">+10</button><button id="next" aria-label="Sonraki">⏭</button></div>
     <div class="row"><label for="vol">Ses</label><input id="vol" type="range" min="0" max="100" value="70"></div>
   </section>
-  <section><h2>Sıradakiler</h2><ol id="list"></ol></section>
+  <section><h2>Sıradakiler</h2><div class="row" style="margin:0 0 10px"><button id="shuffle">Karıştır</button><button id="clear">Tümünü temizle</button></div><ol id="list"></ol></section>
   </div>
 </main>
 <script src="/socket.io/socket.io.js"></script>
@@ -135,8 +137,15 @@ function draw() {
     li.onclick = () => socket.emit('jump', i);
     const del = document.createElement('button');
     del.textContent = '✕'; del.ariaLabel = 'Sıradan sil';
-    del.style.cssText = 'margin-left:auto;padding:4px 10px';
+    del.style.cssText = 'padding:4px 10px';
     del.onclick = e => { e.stopPropagation(); socket.emit('remove', i, v); };
+    for (const [d, icon, label] of [[-1, '↑', 'Yukarı taşı'], [1, '↓', 'Aşağı taşı']]) {
+      const b = document.createElement('button');
+      b.textContent = icon; b.ariaLabel = label;
+      b.style.cssText = 'padding:4px 9px' + (d < 0 ? ';margin-left:auto' : '');
+      b.onclick = e => { e.stopPropagation(); socket.emit('move', i, d, v); };
+      li.append(b);
+    }
     li.append(del);
     return li;
   }));
@@ -187,6 +196,17 @@ function find(q) {
     }));
   });
 }
+function setEco(on) {
+  document.body.classList.toggle('eco', on);
+  $('eco').textContent = 'Tasarruf: ' + (on ? 'açık' : 'kapalı');
+  try { localStorage.setItem('eco', on ? '1' : ''); } catch {}
+}
+let saved = false;
+try { saved = !!localStorage.getItem('eco'); } catch {}
+setEco(saved);
+$('eco').onclick = () => setEco(!document.body.classList.contains('eco'));
+$('shuffle').onclick = () => socket.emit('shuffle');
+$('clear').onclick = () => { if (confirm('Sıradaki tüm şarkılar herkes için silinsin mi?')) socket.emit('clear'); };
 $('add').onclick = () => {
   const list = $('link').value.match(/[?&]list=([\w-]+)/);
   if (list) return addList(list[1]);
