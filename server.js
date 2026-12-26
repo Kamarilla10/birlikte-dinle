@@ -27,7 +27,7 @@ async function fetchNames(r, done) {
   r.naming = false;
 }
 const titlesOf = q => Object.fromEntries(q.filter(v => names.get(v)).map(v => [v, names.get(v)]));
-const snap = r => ({ titles: titlesOf(r.queue), n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), time: now(), people: r.people });
+const snap = r => ({ loop: r.loop || 0, titles: titlesOf(r.queue), n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), time: now(), people: r.people });
 
 const list = () => [...rooms].map(([id, r]) => ({ id, name: r.name, locked: !!r.pass, people: r.people }));
 const lobby = () => io.emit('rooms', list());
@@ -159,10 +159,18 @@ io.on('connection', s => {
   s.on('toggle', () => { if (!r || !r.queue[r.index]) return; r.pos = pos(r); r.at = now(); r.playing = !r.playing; send(); });
   s.on('seek', t => { if (!r || !Number.isFinite(t)) return; r.pos = Math.max(0, t); r.at = now(); send(); });
   s.on('jump', i => { if (r && Number.isInteger(i) && r.queue[i]) { jump(i); send(); } });
-  s.on('ended', key => {
+  // loop: 0 kapalı (biten şarkı silinir), 1 tüm sıra, 2 tek şarkı
+  s.on('loop', () => { if (!r) return; r.loop = ((r.loop || 0) + 1) % 3; send(); });
+  s.on('ended', (key, why) => {
     if (!r || key !== r.n + r.queue[r.index]) return;
     const i = r.index;
-    if (r.queue[i + 1]) jump(i + 1); else { r.index = r.queue.length; r.playing = false; r.pos = 0; }
+    if (!r.loop || why === 'error') {
+      r.queue.splice(i, 1);
+      if (r.loop && i >= r.queue.length) r.index = 0;
+      if (r.queue[r.index]) jump(r.index);
+      else { r.index = r.queue.length; r.playing = false; r.pos = 0; }
+    } else if (r.loop === 2 && why !== 'next') jump(i);
+    else jump((i + 1) % r.queue.length);
     send();
   });
   s.on('clock', done => { if (typeof done === 'function') done(now()); });
