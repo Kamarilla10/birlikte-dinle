@@ -9,16 +9,53 @@ const now = () => Date.now();
 const pos = r => r.pos + (r.playing ? (now() - r.at) / 1000 : 0);
 const snap = r => ({ n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), people: r.people });
 
+const list = () => [...rooms].map(([id, r]) => ({ id, name: r.name, locked: !!r.pass, people: r.people }));
+const lobby = () => io.emit('rooms', list());
+
+// Arama: YouTube Data API anahtarı Render'da YOUTUBE_API_KEY olarak girilir
+const cache = new Map();
+async function search(q) {
+  if (cache.has(q)) return cache.get(q);
+  const params = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', videoCategoryId: '10', maxResults: '8', q, key: process.env.YOUTUBE_API_KEY });
+  const res = await fetch('https://www.googleapis.com/youtube/v3/search?' + params);
+  if (!res.ok) throw new Error(res.status);
+  const out = (await res.json()).items.map(x => ({ id: x.id.videoId, title: x.snippet.title, by: x.snippet.channelTitle }));
+  if (cache.size >= 500) cache.clear();
+  cache.set(q, out);
+  return out;
+}
+
 io.on('connection', s => {
-  let id, r;
+  let id, r, wrong = 0;
   const send = () => io.to(id).emit('state', snap(r));
   const jump = i => { r.n = (r.n || 0) + 1; r.index = i; r.pos = 0; r.at = now(); r.playing = true; };
+  s.emit('rooms', list());
 
-  s.on('join', room => {
-    if (r) return;
-    id = String(room).slice(0, 40);
-    if (!rooms.has(id)) rooms.set(id, { queue: [], index: 0, playing: false, pos: 0, at: now(), people: 0 });
-    r = rooms.get(id); r.people++; s.join(id); send();
+  s.on('create', (name, pass, done) => {
+    if (typeof done !== 'function') return;
+    name = String(name || '').trim().slice(0, 30);
+    if (!name || rooms.size >= 50) return done(null);
+    const key = Math.random().toString(36).slice(2, 10);
+    rooms.set(key, { name, pass: String(pass || '').slice(0, 30), queue: [], index: 0, playing: false, pos: 0, at: now(), people: 0, empty: now() });
+    lobby(); done(key);
+  });
+  s.on('join', (room, pass, done) => {
+    if (r || typeof done !== 'function') return;
+    const found = rooms.get(String(room));
+    if (!found) return done('Bu oda artık yok. Yeni bir oda oluştur.');
+    if (found.pass && found.pass !== pass) return done(++wrong > 5 ? 'Çok fazla yanlış deneme. Sayfayı yenile.' : 'Şifre yanlış.');
+    if (wrong > 5) return done('Çok fazla yanlış deneme. Sayfayı yenile.');
+    id = String(room); r = found; r.people++; s.join(id); done(null); send(); lobby();
+  });
+  let last = 0;
+  s.on('search', async (q, done) => {
+    if (!r || typeof done !== 'function') return;
+    q = String(q || '').trim().toLowerCase().slice(0, 80);
+    if (!process.env.YOUTUBE_API_KEY) return done({ error: 'Arama kapalı: API anahtarı girilmemiş.' });
+    if (!q || now() - last < 2000) return done({ error: 'Biraz bekleyip tekrar dene.' });
+    last = now();
+    try { done({ items: await search(q) }); }
+    catch (e) { done({ error: 'Arama yapılamadı (günlük sınır dolmuş ya da anahtar hatalı olabilir).' }); }
   });
   s.on('add', v => {
     if (!r) return;
@@ -49,7 +86,12 @@ io.on('connection', s => {
     send();
   });
   s.on('sync', () => r && s.emit('state', snap(r)));
-  s.on('disconnect', () => { if (!r) return; if (--r.people === 0) rooms.delete(id); else send(); });
+  s.on('disconnect', () => { if (!r) return; if (--r.people === 0) r.empty = now(); send(); lobby(); });
 });
+
+// boş kalan oda 10 dakika sonra silinir
+setInterval(() => {
+  for (const [key, r] of rooms) if (!r.people && now() - r.empty > 600000) { rooms.delete(key); lobby(); }
+}, 60000);
 
 http.listen(process.env.PORT || 3000, () => console.log('http://localhost:' + (process.env.PORT || 3000)));

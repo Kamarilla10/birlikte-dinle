@@ -24,17 +24,27 @@ section{background:var(--card);border-radius:24px;padding:16px;min-width:0}
 input[type=range]{padding:0;background:none;accent-color:var(--ac);width:220px}
 h2{font-size:1rem;margin:2px 6px 8px}
 ol{list-style:none;margin:0;padding:0;max-height:460px;overflow:auto}
-ol:empty::after{content:"Sıra boş. Yukarıya bir link yapıştır.";color:var(--mut);display:block;padding:24px 6px;text-align:center}
+#list:empty::after{content:"Sıra boş. Yukarıya bir link yapıştır.";color:var(--mut);display:block;padding:24px 6px;text-align:center}
 li{display:flex;gap:12px;align-items:center;padding:8px;border-radius:14px;cursor:pointer}
 li:hover{background:#ffffff12}li.on{background:#ffffff1f;color:var(--ac);font-weight:600}
 li img{width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none}
+#lobby{max-width:520px;margin:0 auto}
+#lobby .search{flex-wrap:wrap}#lobby input{flex:1 1 180px}
+#create{background:var(--ac);color:#111}
+#rooms li{justify-content:space-between}
+#results{margin:-8px 0 18px;max-height:340px}#results:empty{display:none}
+#results li{background:var(--card);margin-bottom:6px}
 </style></head><body>
 <div id="bg"></div>
-<header><h1>♫ Birlikte Dinle</h1><button id="copy">Davet linki</button></header>
-<p id="info">Odaya katılıp linkini arkadaşına gönder.</p>
-<button id="join">Odaya katıl</button>
+<header><h1>♫ Birlikte Dinle</h1><div><button id="home">Odalar</button> <button id="copy" hidden>Davet linki</button></div></header>
+<p id="info">Bir oda seç ya da yeni oda oluştur.</p>
+<div id="lobby">
+  <div class="search"><input id="rname" maxlength="30" placeholder="Oda adı"><input id="rpass" type="password" maxlength="30" placeholder="Şifre (isteğe bağlı)"><button id="create">Oda oluştur</button></div>
+  <section><h2>Odalar</h2><ol id="rooms"></ol></section>
+</div>
 <main id="app" hidden>
-  <div class="search"><input id="link" placeholder="Şarkı ya da playlist linki yapıştır"><button id="add">Ekle</button></div>
+  <div class="search"><input id="link" placeholder="Şarkı adı ara ya da link yapıştır"><button id="add">Ekle</button></div>
+  <ol id="results"></ol>
   <div class="cols">
   <section>
     <div id="player"></div>
@@ -50,17 +60,26 @@ li img{width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none}
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 const $ = id => document.getElementById(id);
-if (!location.hash) location.hash = Math.random().toString(36).slice(2, 10);
 const socket = io(), titles = {};
 let player, ready = false, state, loaded, got = 0, joined = false;
 
-$('join').onclick = () => {
+let room, pass = '';
+function enter(id, locked, given) {
   if (!window.YT || !YT.Player) return $('info').textContent = 'Oynatıcı yükleniyor, tekrar dene.';
-  $('join').hidden = true; $('app').hidden = false; joined = true;
+  const p = given ?? (locked ? prompt('Oda şifresi:') : '');
+  if (p === null) return;
+  socket.emit('join', id, p, error => {
+    if (error) return $('info').textContent = error;
+    room = id; pass = p; joined = true; location.hash = id;
+    $('lobby').hidden = true; $('app').hidden = false; $('copy').hidden = false;
+    if (!player) createPlayer();
+  });
+}
+function createPlayer() {
   player = new YT.Player('player', {
     playerVars: { playsinline: 1, controls: 0, disablekb: 1 },
     events: {
-      onReady: () => { ready = true; player.setVolume(+$('vol').value); socket.emit('join', location.hash.slice(1)); },
+      onReady: () => { ready = true; player.setVolume(+$('vol').value); if (state) apply(); },
       onStateChange: e => {
         const d = player.getVideoData();
         if (d.title && titles[d.video_id] !== d.title) { titles[d.video_id] = d.title; draw(); }
@@ -69,9 +88,28 @@ $('join').onclick = () => {
       onError: () => { $('info').textContent = 'Bu parça burada çalınamıyor, atlanıyor.'; socket.emit('ended', state.index); }
     }
   });
+}
+socket.on('rooms', all => {
+  if (joined) return;
+  const rows = all.map(x => {
+    const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+    a.textContent = (x.locked ? '🔒 ' : '🎵 ') + x.name;
+    b.textContent = x.people + ' kişi';
+    li.append(a, b); li.onclick = () => enter(x.id, x.locked);
+    if (x.id === location.hash.slice(1)) li.className = 'on';
+    return li;
+  });
+  if (!rows.length) { const li = document.createElement('li'); li.textContent = 'Henüz oda yok.'; rows.push(li); }
+  $('rooms').replaceChildren(...rows);
+});
+$('create').onclick = () => {
+  const name = $('rname').value.trim(), p = $('rpass').value;
+  if (!name) return $('info').textContent = 'Önce oda adı yaz.';
+  socket.emit('create', name, p, id => id ? enter(id, !!p, p) : $('info').textContent = 'Oda oluşturulamadı.');
 };
-socket.on('state', s => { state = s; got = Date.now(); apply(); draw(); });
-socket.on('connect', () => { if (ready) socket.emit('join', location.hash.slice(1)); });
+$('home').onclick = () => { location.href = location.pathname; };
+socket.on('state', s => { state = s; got = Date.now(); if (ready) apply(); draw(); });
+socket.on('connect', () => { if (joined) socket.emit('join', room, pass, error => { if (error) $('info').textContent = error; }); });
 
 function apply() {
   const v = state.queue[state.index];
@@ -133,11 +171,27 @@ setInterval(() => {
   $('bg').style.backgroundImage = v ? 'url(https://i.ytimg.com/vi/' + v + '/hqdefault.jpg)' : 'none';
   $('time').textContent = clock(t) + ' / ' + clock(d);
 }, 500);
+const clean = t => new DOMParser().parseFromString(t, 'text/html').documentElement.textContent;
+function find(q) {
+  if (!q) return;
+  $('info').textContent = 'Aranıyor...';
+  socket.emit('search', q, res => {
+    if (res.error) return $('info').textContent = res.error;
+    $('info').textContent = res.items.length ? 'Eklemek için şarkıya tıkla.' : 'Sonuç bulunamadı.';
+    $('results').replaceChildren(...res.items.map(x => {
+      const li = document.createElement('li'), img = new Image();
+      img.src = 'https://i.ytimg.com/vi/' + x.id + '/mqdefault.jpg'; img.alt = '';
+      li.append(img, clean(x.title) + ' · ' + clean(x.by));
+      li.onclick = () => { titles[x.id] = clean(x.title); socket.emit('add', x.id); $('results').replaceChildren(); $('link').value = ''; };
+      return li;
+    }));
+  });
+}
 $('add').onclick = () => {
   const list = $('link').value.match(/[?&]list=([\w-]+)/);
   if (list) return addList(list[1]);
   const m = $('link').value.match(/(?:[?&]v=|youtu\.be\/|shorts\/)([\w-]{11})/);
-  if (!m) return $('info').textContent = 'Şarkı linki bulunamadı. Şarkıda "Paylaş" ile linki kopyala.';
+  if (!m) return find($('link').value.trim());
   socket.emit('add', m[1]); $('link').value = '';
 };
 $('link').onkeydown = e => { if (e.key === 'Enter') $('add').click(); };
