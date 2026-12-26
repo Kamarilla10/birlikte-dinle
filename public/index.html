@@ -2,39 +2,40 @@
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Birlikte Dinle</title>
 <style>
-:root{color-scheme:dark;--bg:#14122b;--card:#201d42;--fg:#f3f1ff;--mut:#a5a0cf;--ac:#ff8a65}
-*{box-sizing:border-box}
-body{margin:0 auto;max-width:980px;padding:24px 16px;background:var(--bg);color:var(--fg);font:15px/1.4 "Segoe UI",system-ui,sans-serif}
-[hidden]{display:none!important}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-h1{font-size:1.6rem;margin:0}#info{color:var(--mut)}
-button,input{font:inherit;color:inherit;border:0;border-radius:999px;padding:11px 18px;background:#302c5e}
-button{cursor:pointer;font-weight:600}button:hover{filter:brightness(1.2)}
-:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-#join,#add,#play{background:var(--ac);color:#22100a}
-main{display:grid;grid-template-columns:3fr 2fr;gap:16px}
-@media(max-width:760px){main{grid-template-columns:1fr}}
-section{background:var(--card);border-radius:20px;padding:14px;min-width:0}
-#player{width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}
-.row{display:flex;gap:8px;margin-top:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-input{flex:1;min-width:0}input[type=range]{padding:0;background:none;accent-color:var(--ac)}
-ol{list-style:none;margin:12px 0 0;padding:0;max-height:420px;overflow:auto}
-li{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;cursor:pointer}
-li:hover{background:#2b2753}li.on{background:#3a3470;color:var(--ac);font-weight:600}
-li img{width:64px;height:36px;object-fit:cover;border-radius:6px}
-body{max-width:1040px;background:radial-gradient(900px 500px at 15% -5%,#3b2a66,transparent),#0f0e1a;background-attachment:fixed;min-height:100vh}
-section{background:#ffffff0d;border:1px solid #ffffff17}
-#now{margin:14px 4px 0;font-size:1.2rem;font-weight:700}
-#bar{width:100%;height:5px;accent-color:var(--ac);display:block;margin-top:10px}
-#time{color:var(--mut);font-size:.85rem;text-align:right}
-.ctl button{width:52px;height:52px;padding:0;border-radius:50%;background:#ffffff14;font-size:1rem}
-.ctl #play{width:68px;height:68px;background:var(--ac);font-size:1.5rem}
-#join{display:block;margin:60px auto;padding:18px 44px;font-size:1.15rem}
+:root{color-scheme:dark;--fg:#fafafa;--mut:#a1a1aa;--ac:#c4f04d;--card:#ffffff0f}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:1100px;min-height:100vh;padding:20px 16px;background:#0b0b0f;color:var(--fg);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+#bg{position:fixed;inset:-80px;z-index:-1;background:center/cover;filter:blur(70px) brightness(.35) saturate(1.4)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:1.35rem;margin:0;letter-spacing:-.02em}#info{color:var(--mut);margin:6px 0 18px}
+button,input{font:inherit;color:inherit;border:0;border-radius:999px;padding:11px 18px;background:#ffffff17}
+button{cursor:pointer;font-weight:600}button:hover{filter:brightness(1.25)}:focus-visible{outline:2px solid var(--ac)}
+#join,#add,#play{background:var(--ac);color:#111}
+#join{display:block;margin:80px auto;padding:18px 48px;font-size:1.15rem}
+.search{display:flex;gap:8px;margin-bottom:18px}.search input{flex:1;min-width:0;padding:14px 22px}
+.cols{display:grid;grid-template-columns:3fr 2fr;gap:20px;align-items:start}
+@media(max-width:780px){.cols{grid-template-columns:1fr}}
+section{background:var(--card);border-radius:24px;padding:16px;min-width:0}
+#player{width:100%;height:auto;aspect-ratio:16/9;border-radius:16px;box-shadow:0 20px 50px #0008}
+#now{margin:16px 4px 8px;font-size:1.25rem;font-weight:700}
+#bar{width:100%;height:4px;accent-color:var(--ac);display:block}#time{color:var(--mut);font-size:.8rem;text-align:right}
+.row{display:flex;gap:14px;margin-top:10px;align-items:center;justify-content:center}
+.ctl button{width:52px;height:52px;padding:0;border-radius:50%}.ctl #play{width:68px;height:68px;font-size:1.5rem}
+input[type=range]{padding:0;background:none;accent-color:var(--ac);width:220px}
+h2{font-size:1rem;margin:2px 6px 8px}
+ol{list-style:none;margin:0;padding:0;max-height:460px;overflow:auto}
+ol:empty::after{content:"Sıra boş. Yukarıya bir link yapıştır.";color:var(--mut);display:block;padding:24px 6px;text-align:center}
+li{display:flex;gap:12px;align-items:center;padding:8px;border-radius:14px;cursor:pointer}
+li:hover{background:#ffffff12}li.on{background:#ffffff1f;color:var(--ac);font-weight:600}
+li img{width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none}
 </style></head><body>
-<header><h1>Birlikte Dinle</h1><button id="copy">Oda linkini kopyala</button></header>
+<div id="bg"></div>
+<header><h1>♫ Birlikte Dinle</h1><button id="copy">Davet linki</button></header>
 <p id="info">Odaya katılıp linkini arkadaşına gönder.</p>
 <button id="join">Odaya katıl</button>
 <main id="app" hidden>
+  <div class="search"><input id="link" placeholder="Şarkı ya da playlist linki yapıştır"><button id="add">Ekle</button></div>
+  <div class="cols">
   <section>
     <div id="player"></div>
     <p id="now">Sırada şarkı yok</p>
@@ -42,10 +43,8 @@ section{background:#ffffff0d;border:1px solid #ffffff17}
     <div class="row ctl"><button id="back" aria-label="10 saniye geri">−10</button><button id="play" aria-label="Oynat veya duraklat">⏯</button><button id="fwd" aria-label="10 saniye ileri">+10</button><button id="next" aria-label="Sonraki">⏭</button></div>
     <div class="row"><label for="vol">Ses</label><input id="vol" type="range" min="0" max="100" value="70"></div>
   </section>
-  <section>
-    <div class="row" style="margin:0"><input id="link" placeholder="Şarkı ya da playlist linki"><button id="add">Sıraya ekle</button></div>
-    <ol id="list"></ol>
-  </section>
+  <section><h2>Sıradakiler</h2><ol id="list"></ol></section>
+  </div>
 </main>
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
@@ -131,6 +130,7 @@ setInterval(() => {
   const v = state.queue[state.index], t = v ? player.getCurrentTime() || 0 : 0, d = v ? player.getDuration() || 0 : 0;
   $('now').textContent = v ? titles[v] || 'Yükleniyor...' : 'Sırada şarkı yok';
   $('bar').value = d ? t / d : 0;
+  $('bg').style.backgroundImage = v ? 'url(https://i.ytimg.com/vi/' + v + '/hqdefault.jpg)' : 'none';
   $('time').textContent = clock(t) + ' / ' + clock(d);
 }, 500);
 $('add').onclick = () => {
