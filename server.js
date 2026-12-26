@@ -34,12 +34,34 @@ const lobby = () => io.emit('rooms', list());
 
 // Arama: YouTube Data API anahtarı Render'da YOUTUBE_API_KEY olarak girilir
 const cache = new Map();
+// Türkçe harfleri sadeleştirir: "Sözleri" -> "sozleri"
+const plain = t => t.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+// Aramada yazılmadıkça gösterilmeyecek sürümler
+const unwanted = ['lyrics?', 'sozleri', 'sozlu', 'remix', 'cover', 'karaoke', 'instrumental', 'slowed', 'reverb', 'sped up', 'speed up',
+  'nightcore', '8d', 'bass ?boost(ed)?', 'akustik', 'acoustic', 'live', 'canli', 'konser', 'mix', 'teaser', 'reaction', '1 saat', '1 hour']
+  .map(w => new RegExp('\\b(' + w + ')\\b'));
+async function youtube(path, params) {
+  const res = await fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams({ ...params, key: process.env.YOUTUBE_API_KEY }));
+  if (!res.ok) throw new Error(res.status);
+  return (await res.json()).items;
+}
 async function search(q) {
   if (cache.has(q)) return cache.get(q);
-  const params = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', videoCategoryId: '10', maxResults: '8', q, key: process.env.YOUTUBE_API_KEY });
-  const res = await fetch('https://www.googleapis.com/youtube/v3/search?' + params);
-  if (!res.ok) throw new Error(res.status);
-  const out = (await res.json()).items.map(x => ({ id: x.id.videoId, title: x.snippet.title, by: x.snippet.channelTitle }));
+  const found = (await youtube('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', videoCategoryId: '10', maxResults: '25', q }))
+    .map(x => ({ id: x.id.videoId, title: x.snippet.title, by: x.snippet.channelTitle }));
+  const asked = plain(q), words = asked.split(/\s+/);
+  const clean = found.filter(x => !unwanted.some(w => w.test(plain(x.title)) && !w.test(asked)));
+  // Yalnızca aranan kelimelerin hepsini içerenler dinlenmeye göre sıralanır, alakasız popüler şarkı öne geçmesin
+  const match = clean.filter(x => words.every(w => plain(x.title + ' ' + x.by).includes(w)));
+  const views = new Map();
+  if (match.length > 1) {
+    try {
+      for (const v of await youtube('videos', { part: 'statistics', id: match.map(x => x.id).join(',') })) views.set(v.id, Number(v.statistics.viewCount) || 0);
+    } catch {}
+  }
+  match.sort((x, y) => (views.get(y.id) || 0) - (views.get(x.id) || 0));
+  const rest = clean.filter(x => !match.includes(x));
+  const out = (clean.length ? [...match, ...rest] : found).slice(0, 8);
   if (cache.size >= 500) cache.clear();
   cache.set(q, out);
   return out;
