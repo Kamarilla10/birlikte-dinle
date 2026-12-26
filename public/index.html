@@ -64,9 +64,15 @@ h1{display:flex;align-items:center;gap:.3em}
 #home .back{opacity:0;transform:translateX(12px) rotate(90deg) scale(.4)}
 #home:hover .note,#home:focus-visible .note{opacity:0;transform:rotate(-90deg) scale(.4)}
 #home:hover .back,#home:focus-visible .back{opacity:1;transform:none}
+#chat{grid-column:1/-1}
+#msgs{height:260px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+#msgs p{margin:0;align-self:flex-start;max-width:85%;padding:8px 14px;border-radius:16px;background:#ffffff14;overflow-wrap:anywhere;white-space:pre-wrap}
+#msgs p.me{align-self:flex-end;background:#e0a07133}#msgs b{display:block;color:var(--ac);font-size:.8rem}
+.say{display:flex;gap:8px;margin-top:10px}.say input{min-width:0}#nick{width:130px}#msg{flex:1}
+@media(max-width:500px){.say{flex-wrap:wrap}#nick{width:100%}}
 </style></head><body>
 <div id="bg"></div>
-<header><h1><button id="home" aria-label="Odalara dön" title="Odalar"><span class="note">♫</span><span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></span></button> <span style="color:var(--ac)">Ckör</span> Çalar</h1><div><button id="eco"></button> <button id="copy" hidden>Davet linki</button></div></header>
+<header><h1><button id="home" aria-label="Odalara dön" title="Odalar"><span class="note">♫</span><span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></span></button> <span style="color:var(--ac)">Ckör</span> Çalar</h1><div><button id="eco"></button> <span><button id="tochat" hidden>Sohbet</button> <button id="copy" hidden>Davet linki</button></span></div></header>
 <p id="info">Bir oda seç ya da yeni oda oluştur.</p>
 <div id="lobby">
   <div class="search"><input id="rname" maxlength="30" placeholder="Oda adı"><input id="rpass" type="password" maxlength="30" placeholder="Şifre (isteğe bağlı)"><button id="create">Oda oluştur</button></div>
@@ -87,6 +93,9 @@ h1{display:flex;align-items:center;gap:.3em}
     <h2 style="margin-top:18px">Listelerim</h2>
     <div class="search" style="margin-bottom:8px"><input id="plname" maxlength="30" placeholder="Liste adı"><button id="plsave">Sırayı kaydet</button></div>
     <ol id="lists"></ol></section>
+  <section id="chat"><h2>Sohbet</h2><div id="msgs" aria-live="polite"></div>
+    <div class="say"><input id="nick" maxlength="20" placeholder="Adın"><input id="msg" maxlength="300" placeholder="Mesaj yaz"><button id="send">Gönder</button></div>
+  </section>
   </div>
 </main>
 <script src="/socket.io/socket.io.js"></script>
@@ -315,6 +324,31 @@ let scrubbing = false;
 const target = () => (player.getDuration() || 0) * $('bar').value / 1000;
 $('bar').oninput = () => { if (!ready) return; scrubbing = true; $('time').textContent = clock(target()) + ' / ' + clock(player.getDuration() || 0); };
 $('bar').onchange = () => { scrubbing = false; if (ready && player.getDuration()) socket.emit('seek', target()); };
+let unread = 0;
+const badge = () => { $('tochat').textContent = 'Sohbet' + (unread ? ' (' + unread + ')' : ''); };
+const chatSeen = () => { const b = $('chat').getBoundingClientRect(); return !document.hidden && b.top < innerHeight - 60 && b.bottom > 0; };
+function bubble(m) {
+  const p = document.createElement('p'), who = document.createElement('b');
+  who.textContent = m.name + ' · ' + new Date(m.time).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' });
+  p.className = m.name === $('nick').value.trim() ? 'me' : '';
+  p.append(who, m.text);
+  $('msgs').append(p);
+  while ($('msgs').children.length > 50) $('msgs').firstChild.remove();
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+socket.on('history', all => { $('tochat').hidden = false; badge(); $('msgs').replaceChildren(); all.forEach(bubble); });
+socket.on('chat', m => { bubble(m); if (!chatSeen()) { unread++; badge(); } });
+addEventListener('scroll', () => { if (unread && chatSeen()) { unread = 0; badge(); } });
+$('tochat').onclick = () => { unread = 0; badge(); $('chat').scrollIntoView({ behavior: 'smooth' }); };
+try { $('nick').value = localStorage.getItem('nick') || ''; } catch {}
+$('nick').onchange = () => { try { localStorage.setItem('nick', $('nick').value.trim()); } catch {} };
+$('send').onclick = () => {
+  const name = $('nick').value.trim(), text = $('msg').value.trim();
+  if (!name) return $('nick').focus();
+  if (!text) return;
+  socket.emit('chat', name, text); $('msg').value = '';
+};
+$('msg').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('send').click(); };
 $('add').onclick = () => {
   const list = $('link').value.match(/[?&]list=([\w-]+)/);
   if (list) return addList(list[1]);

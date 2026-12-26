@@ -91,7 +91,7 @@ io.on('connection', s => {
     if (!found) return done('Bu oda artık yok. Yeni bir oda oluştur.');
     if (found.pass && found.pass !== pass) return done(++wrong > 5 ? 'Çok fazla yanlış deneme. Sayfayı yenile.' : 'Şifre yanlış.');
     if (wrong > 5) return done('Çok fazla yanlış deneme. Sayfayı yenile.');
-    id = String(room); r = found; r.people++; s.join(id); done(null); send(); lobby();
+    id = String(room); r = found; r.people++; s.join(id); done(null); s.emit('history', r.chat || []); send(); lobby();
   });
   let last = 0;
   s.on('search', async (q, done) => {
@@ -102,6 +102,17 @@ io.on('connection', s => {
     last = now();
     try { done({ items: await search(q) }); }
     catch (e) { done({ error: 'Arama yapılamadı (günlük sınır dolmuş ya da anahtar hatalı olabilir).' }); }
+  });
+  let said = 0;
+  s.on('chat', (name, text) => {
+    if (!r || now() - said < 700) return;
+    name = String(name || '').trim().slice(0, 20);
+    text = String(text || '').trim().slice(0, 300);
+    if (!name || !text) return;
+    said = now();
+    const msg = { name, text, time: now() };
+    r.chat = [...(r.chat || []), msg].slice(-50);
+    io.to(id).emit('chat', msg);
   });
   s.on('add', v => {
     if (!r) return;
