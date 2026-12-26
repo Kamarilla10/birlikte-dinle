@@ -78,7 +78,7 @@ function apply() {
   const v = state.queue[state.index];
   if (!v) return player.stopVideo();
   const t = state.pos + (state.playing ? (Date.now() - got) / 1000 : 0);
-  const key = state.index + v;
+  const key = state.n + v;
   if (loaded !== key) {
     loaded = key;
     player[state.playing ? 'loadVideoById' : 'cueVideoById'](v, t);
@@ -96,6 +96,11 @@ function draw() {
     li.append(img, titles[v] || (i + 1) + '. parça');
     li.className = i === state.index ? 'on' : '';
     li.onclick = () => socket.emit('jump', i);
+    const del = document.createElement('button');
+    del.textContent = '✕'; del.ariaLabel = 'Sıradan sil';
+    del.style.cssText = 'margin-left:auto;padding:4px 10px';
+    del.onclick = e => { e.stopPropagation(); socket.emit('remove', i, v); };
+    li.append(del);
     return li;
   }));
 }

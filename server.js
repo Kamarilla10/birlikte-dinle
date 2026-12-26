@@ -7,12 +7,12 @@ app.use(express.static(__dirname + '/public'));
 const rooms = new Map();
 const now = () => Date.now();
 const pos = r => r.pos + (r.playing ? (now() - r.at) / 1000 : 0);
-const snap = r => ({ queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), people: r.people });
+const snap = r => ({ n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), people: r.people });
 
 io.on('connection', s => {
   let id, r;
   const send = () => io.to(id).emit('state', snap(r));
-  const jump = i => { r.index = i; r.pos = 0; r.at = now(); r.playing = true; };
+  const jump = i => { r.n = (r.n || 0) + 1; r.index = i; r.pos = 0; r.at = now(); r.playing = true; };
 
   s.on('join', room => {
     if (r) return;
@@ -27,6 +27,17 @@ io.on('connection', s => {
     const first = r.queue.length, ended = !r.playing && r.index >= first;
     r.queue.push(...ids);
     if (first === 0 || ended) jump(first);
+    send();
+  });
+  s.on('remove', (i, v) => {
+    if (!r || !Number.isInteger(i) || r.queue[i] !== v || v === undefined) return;
+    r.queue.splice(i, 1);
+    if (i < r.index) r.index--;
+    else if (i === r.index) {
+      const was = r.playing;
+      jump(i);
+      r.playing = was && i < r.queue.length;
+    }
     send();
   });
   s.on('toggle', () => { if (!r || !r.queue[r.index]) return; r.pos = pos(r); r.at = now(); r.playing = !r.playing; send(); });
