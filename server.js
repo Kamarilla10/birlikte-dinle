@@ -27,7 +27,7 @@ async function fetchNames(r, done) {
   r.naming = false;
 }
 const titlesOf = q => Object.fromEntries(q.filter(v => names.get(v)).map(v => [v, names.get(v)]));
-const snap = r => ({ loop: r.loop || 0, titles: titlesOf(r.queue), n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), time: now(), people: r.people });
+const snap = r => ({ by: r.by || {}, loop: r.loop || 0, titles: titlesOf(r.queue), n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), time: now(), people: r.people });
 
 const list = () => [...rooms].map(([id, r]) => ({ id, name: r.name, locked: !!r.pass, people: r.people }));
 const lobby = () => io.emit('rooms', list());
@@ -114,12 +114,16 @@ io.on('connection', s => {
     r.chat = [...(r.chat || []), msg].slice(-50);
     io.to(id).emit('chat', msg);
   });
+  let nick = '';
+  s.on('nick', n => { nick = String(n || '').trim().slice(0, 20); });
   s.on('add', v => {
     if (!r) return;
     const ids = [].concat(v).filter(x => /^[\w-]{11}$/.test(x)).slice(0, 200 - r.queue.length);
     if (!ids.length) return;
     const first = r.queue.length, ended = !r.playing && r.index >= first;
     r.queue.push(...ids);
+    r.by ||= {};
+    for (const v of ids) r.by[v] = nick;
     if (first === 0 || ended) jump(first);
     send();
   });

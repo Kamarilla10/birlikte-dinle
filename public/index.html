@@ -74,11 +74,13 @@ section{backdrop-filter:none;background:#1c0b2ee6}
 #list li,#results li{content-visibility:auto;contain-intrinsic-size:auto 70px}
 #loop{position:relative}#loop.on{color:var(--ac);border-color:var(--ac)}
 #loop small{position:absolute;right:8px;bottom:5px;font-size:.7rem;font-weight:700}
+#lobby #nick{width:100%;flex:1 1 100%}
 </style></head><body>
 <div id="bg"></div>
 <header><h1><button id="home" aria-label="Odalara dön" title="Odalar"><span class="note">♫</span><span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></span></button> <span style="color:var(--ac)">Ckör</span> Çalar</h1><div><button id="eco"></button> <span><button id="tochat" hidden>Sohbet</button> <button id="copy" hidden>Davet linki</button></span></div></header>
 <p id="info">Bir oda seç ya da yeni oda oluştur.</p>
 <div id="lobby">
+  <div class="search"><input id="nick" maxlength="20" placeholder="Adın (odaya girmek için gerekli)" aria-label="Adın"></div>
   <div class="search"><input id="rname" maxlength="30" placeholder="Oda adı"><input id="rpass" type="password" maxlength="30" placeholder="Şifre (isteğe bağlı)"><button id="create">Oda oluştur</button></div>
   <section><h2>Odalar</h2><ol id="rooms"></ol></section>
 </div>
@@ -98,7 +100,7 @@ section{backdrop-filter:none;background:#1c0b2ee6}
     <div class="search" style="margin-bottom:8px"><input id="plname" maxlength="30" placeholder="Liste adı"><button id="plsave">Sırayı kaydet</button></div>
     <ol id="lists"></ol></section>
   <section id="chat"><h2>Sohbet <button id="ding" style="padding:4px 10px;font-size:.8rem;margin-left:8px"></button></h2><div id="msgs" aria-live="polite"></div>
-    <div class="say"><input id="nick" maxlength="20" placeholder="Adın"><input id="msg" maxlength="300" placeholder="Mesaj yaz"><button id="send">Gönder</button></div>
+    <div class="say"><input id="msg" maxlength="300" placeholder="Mesaj yaz"><button id="send">Gönder</button></div>
   </section>
   </div>
 </main>
@@ -122,6 +124,7 @@ if (window.Sortable) Sortable.create($('list'), {
   }
 });
 function enter(id, locked, given) {
+  if (!$('nick').value.trim()) { $('nick').focus(); return $('info').textContent = 'Önce adını yaz.'; }
   if (!window.YT || !YT.Player) return $('info').textContent = 'Oynatıcı yükleniyor, tekrar dene.';
   const p = given ?? (locked ? prompt('Oda şifresi:') : '');
   if (p === null) return;
@@ -160,6 +163,7 @@ socket.on('rooms', all => {
   $('rooms').replaceChildren(...rows);
 });
 $('create').onclick = () => {
+  if (!$('nick').value.trim()) { $('nick').focus(); return $('info').textContent = 'Önce adını yaz.'; }
   const name = $('rname').value.trim(), p = $('rpass').value;
   if (!name) return $('info').textContent = 'Önce oda adı yaz.';
   socket.emit('create', name, p, id => id ? enter(id, !!p, p) : $('info').textContent = 'Oda oluşturulamadı.');
@@ -208,7 +212,7 @@ function apply() {
 let drawn = '';
 function draw() {
   if (dragging) return;
-  const sig = state.people + '|' + state.index + '|' + state.queue.map(v => v + (titles[v] || '')).join();
+  const sig = state.people + '|' + state.index + '|' + state.queue.map(v => v + (titles[v] || '') + (state.by?.[v] || '')).join();
   if (sig === drawn) return;
   drawn = sig;
   $('info').textContent = 'Odada ' + state.people + ' kişi var.';
@@ -216,7 +220,12 @@ function draw() {
     const li = document.createElement('li');
     const img = new Image();
     img.loading = 'lazy'; img.decoding = 'async'; img.src = 'https://i.ytimg.com/vi/' + v + '/default.jpg'; img.alt = '';
-    li.append(img, titles[v] || (i + 1) + '. parça');
+    const text = document.createElement('span'), who = document.createElement('small');
+    who.textContent = state.by?.[v] ? state.by[v] + ' ekledi' : '';
+    who.style.cssText = 'display:block;color:var(--mut);font-weight:400';
+    text.style.minWidth = '0';
+    text.append(titles[v] || (i + 1) + '. parça', who);
+    li.append(img, text);
     li.className = i === state.index ? 'on' : '';
     li.onclick = () => socket.emit('jump', i);
     const del = document.createElement('button');
@@ -360,15 +369,16 @@ function bubble(m) {
   while ($('msgs').children.length > 50) $('msgs').firstChild.remove();
   $('msgs').scrollTop = $('msgs').scrollHeight;
 }
-socket.on('history', all => { $('tochat').hidden = false; badge(); $('msgs').replaceChildren(); all.forEach(bubble); });
+const sendNick = () => socket.emit('nick', $('nick').value.trim());
+socket.on('history', all => { sendNick(); $('tochat').hidden = false; badge(); $('msgs').replaceChildren(); all.forEach(bubble); });
 socket.on('chat', m => { bubble(m); if (m.name !== $('nick').value.trim()) beep(); if (!chatSeen()) { unread++; badge(); } });
 addEventListener('scroll', () => { if (unread && chatSeen()) { unread = 0; badge(); } });
 $('tochat').onclick = () => { unread = 0; badge(); $('chat').scrollIntoView({ behavior: 'smooth' }); };
 try { $('nick').value = localStorage.getItem('nick') || ''; } catch {}
-$('nick').onchange = () => { try { localStorage.setItem('nick', $('nick').value.trim()); } catch {} };
+$('nick').onchange = () => { sendNick(); try { localStorage.setItem('nick', $('nick').value.trim()); } catch {} };
 $('send').onclick = () => {
   const name = $('nick').value.trim(), text = $('msg').value.trim();
-  if (!name) return $('nick').focus();
+  if (!name) return;
   if (!text) return;
   socket.emit('chat', name, text); $('msg').value = '';
 };
