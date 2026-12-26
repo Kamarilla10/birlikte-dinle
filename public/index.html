@@ -252,38 +252,53 @@ $('play').onclick = () => socket.emit('toggle');
 $('next').onclick = () => socket.emit('ended', state.index);
 $('copy').onclick = () => navigator.clipboard?.writeText(location.href).then(() => $('info').textContent = 'Link kopyalandı.');
 </script><script>
-// Arka plan aynı; her dalga ayrı katmana alınır ve müzik çalarken hareket eder.
-// YouTube sesi okunamadığı için ritim sabit tempodur.
+// Arka plan aynı; müzik çalarken dalgaların çizgisi kıvrılarak akar. Sayfa yerinden oynamaz.
 (() => {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const bg = $('bg'), found = getComputedStyle(bg).backgroundImage.match(/url\("data:image\/svg\+xml,([^"]+)"\)/);
   if (!found) return;
-  const svg = decodeURIComponent(found[1]), paths = svg.match(/<path [^>]*\/>/g);
-  const head = svg.slice(0, svg.indexOf('</defs>') + 7);
-  const layers = paths.map(path => {
-    const d = document.createElement('div');
-    d.style.cssText = 'position:absolute;inset:0;background:center/cover';
-    d.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(head + path + '</svg>').replace(/'/g, '%27') + '")';
-    bg.append(d);
-    return d;
+  const paths = decodeURIComponent(found[1]).match(/ d='M[^']+'/g).map(m => m.slice(4, -1));
+  // Her dalganın üst çizgisini noktalara ayır
+  const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const waves = paths.map(d => {
+    probe.setAttribute('d', d.slice(0, d.indexOf('V')));
+    const length = probe.getTotalLength();
+    const points = Array.from({ length: 121 }, (_, i) => probe.getPointAtLength(length * i / 120));
+    return { points, top: Math.min(...points.map(p => p.y)) };
   });
-  bg.style.background = '#1a0830';
-  bg.style.overflow = 'hidden';
-  let energy = 0;
+  const view = document.createElement('canvas');
+  view.width = 1440; view.height = 900;
+  view.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover';
+  const g = view.getContext('2d');
+  waves.forEach(w => {
+    w.fill = g.createLinearGradient(0, w.top, 0, 1200);
+    [[0, '#8a4fc0'], [.06, '#5a268a'], [.22, '#260c41'], [.5, '#090212']].forEach(s => w.fill.addColorStop(...s));
+  });
+  const paint = (flow, size) => {
+    g.shadowColor = 'transparent';
+    g.fillStyle = '#1a0830'; g.fillRect(0, 0, 1440, 900);
+    g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 32; g.shadowOffsetY = -14;
+    waves.forEach((w, i) => {
+      g.beginPath();
+      w.points.forEach(p => g.lineTo(p.x, p.y + size * Math.sin(p.x * .009 - flow + i * .9)));
+      g.lineTo(1540, 1200); g.lineTo(-100, 1200);
+      g.fillStyle = w.fill; g.fill();
+    });
+  };
+  paint(0, 0);
+  bg.append(view);
+  let energy = 0, flow = 0, last = 0;
   const frame = now => {
     requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, .05); last = now;
     if (document.body.classList.contains('eco')) return;
     const playing = ready && player.getPlayerState() === 1;
     if (!playing && !energy) return;
-    energy += ((playing ? 1 : 0) - energy) * .04;
+    energy += ((playing ? 1 : 0) - energy) * .03;
     if (!playing && energy < .005) energy = 0;
-    const t = now / 1000, song = ready ? player.getCurrentTime() || 0 : 0;
-    const beat = Math.pow(1 - (song * 2 % 1), 3); // 120 BPM
-    layers.forEach((d, i) => {
-      const x = energy * Math.sin(t * .9 + i * 1.3) * 2.5;
-      const y = energy * (Math.sin(t * 2 + i * .8) * .8 - beat * (i % 2 ? 1.6 : .8));
-      d.style.transform = energy ? `translate(${x}%, ${y}%) scale(${1 + .07 * energy})` : '';
-    });
+    flow += dt * 2.5;
+    const song = ready ? player.getCurrentTime() || 0 : 0;
+    const pulse = 1 + .2 * Math.sin(song * Math.PI * 2); // yumuşak nabız
+    paint(flow, 22 * energy * pulse);
   };
   requestAnimationFrame(frame);
 })();
