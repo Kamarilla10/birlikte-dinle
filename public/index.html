@@ -56,9 +56,17 @@ input::placeholder{color:var(--mut)}
 li{border:1px solid transparent}li.on{background:#e0a0711f;border-color:#e0a07155}
 ol{scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
 @media(max-width:500px){h1{font-size:1.2rem}header button{padding:8px 11px;font-size:.85rem}}
+/* sol üstteki nota: üzerine gelince geri okuna döner */
+h1{display:flex;align-items:center;gap:.3em}
+#home{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:none;font-size:1em}
+#home:hover{background:#ffffff17;transform:none}
+#home span{grid-area:1/1;transition:opacity .25s,transform .3s}
+#home .back{opacity:0;transform:translateX(12px) rotate(90deg) scale(.4)}
+#home:hover .note,#home:focus-visible .note{opacity:0;transform:rotate(-90deg) scale(.4)}
+#home:hover .back,#home:focus-visible .back{opacity:1;transform:none}
 </style></head><body>
 <div id="bg"></div>
-<header><h1>♫ <span style="color:var(--ac)">Ckör</span> Çalar</h1><div><button id="home">Odalar</button> <button id="eco"></button> <button id="copy" hidden>Davet linki</button></div></header>
+<header><h1><button id="home" aria-label="Odalara dön" title="Odalar"><span class="note">♫</span><span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></span></button> <span style="color:var(--ac)">Ckör</span> Çalar</h1><div><button id="eco"></button> <button id="copy" hidden>Davet linki</button></div></header>
 <p id="info">Bir oda seç ya da yeni oda oluştur.</p>
 <div id="lobby">
   <div class="search"><input id="rname" maxlength="30" placeholder="Oda adı"><input id="rpass" type="password" maxlength="30" placeholder="Şifre (isteğe bağlı)"><button id="create">Oda oluştur</button></div>
@@ -147,17 +155,38 @@ $('home').onclick = () => { location.href = location.pathname; };
 socket.on('state', s => { Object.assign(titles, s.titles); state = s; got = Date.now(); if (ready) apply(); draw(); });
 socket.on('connect', () => { if (joined) socket.emit('join', room, pass, error => { if (error) $('info').textContent = error; }); });
 
+// Eşitleme: herkes kendi saatine değil sunucunun saatine göre çalar
+let offset = 0, best = Infinity, lag = 0, fixedAt = 0, checking = false;
+function syncClock() {
+  const sent = Date.now();
+  socket.emit('clock', server => {
+    const back = Date.now(), trip = back - sent;
+    if (trip <= best) { best = trip; offset = server - (sent + back) / 2; } // en hızlı yanıt en doğrusu
+  });
+}
+const measure = () => { best = Infinity; for (let i = 0; i < 5; i++) setTimeout(syncClock, i * 300); };
+socket.on('connect', measure);
+setInterval(measure, 60000);
+const expected = () => state.pos + (state.playing ? Math.max(0, state.time ? (Date.now() + offset - state.time) / 1000 : (Date.now() - got) / 1000) : 0);
+setInterval(() => {
+  if (!joined || !ready || !state?.playing || scrubbing || player.getPlayerState() !== 1) return;
+  const behind = expected() - player.getCurrentTime(), since = Date.now() - fixedAt;
+  // Atlamadan sonra kalan farkı öğren: yavaş cihaz bir sonraki sefer biraz daha ileri atlar
+  if (checking && since > 2000) { checking = false; if (Math.abs(behind) < 1.5) lag = Math.min(1.5, Math.max(0, lag + behind * .7)); }
+  if (Math.abs(behind) > .3 && since > 4000) { player.seekTo(expected() + lag, true); fixedAt = Date.now(); checking = true; }
+}, 500);
 function apply() {
   const v = state.queue[state.index];
   if (!v) return player.stopVideo();
-  const t = state.pos + (state.playing ? (Date.now() - got) / 1000 : 0);
+  const t = expected();
   const key = state.n + v;
   if (loaded !== key) {
-    loaded = key;
+    loaded = key; fixedAt = Date.now(); checking = false;
     player[state.playing ? 'loadVideoById' : 'cueVideoById'](v, t);
     return;
   }
-  if (Math.abs(player.getCurrentTime() - t) > 2) player.seekTo(t, true);
+  // küçük kaymaları yukarıdaki zamanlayıcı düzeltir
+  if (Math.abs(player.getCurrentTime() - t) > (state.playing ? 2 : .5)) player.seekTo(t, true);
   state.playing ? player.playVideo() : player.pauseVideo();
 }
 function draw() {

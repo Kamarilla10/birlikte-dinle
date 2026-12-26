@@ -27,7 +27,7 @@ async function fetchNames(r, done) {
   r.naming = false;
 }
 const titlesOf = q => Object.fromEntries(q.filter(v => names.get(v)).map(v => [v, names.get(v)]));
-const snap = r => ({ titles: titlesOf(r.queue), n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), people: r.people });
+const snap = r => ({ titles: titlesOf(r.queue), n: r.n, queue: r.queue, index: r.index, playing: r.playing, pos: pos(r), time: now(), people: r.people });
 
 const list = () => [...rooms].map(([id, r]) => ({ id, name: r.name, locked: !!r.pass, people: r.people }));
 const lobby = () => io.emit('rooms', list());
@@ -150,6 +150,7 @@ io.on('connection', s => {
     if (r.queue[i + 1]) jump(i + 1); else { r.index = r.queue.length; r.playing = false; r.pos = 0; }
     send();
   });
+  s.on('clock', done => { if (typeof done === 'function') done(now()); });
   s.on('sync', () => r && s.emit('state', snap(r)));
   s.on('disconnect', () => { if (!r) return; if (--r.people === 0) r.empty = now(); send(); lobby(); });
 });
