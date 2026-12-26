@@ -36,6 +36,8 @@ li img{width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none}
 #results li{background:var(--card);margin-bottom:6px}
 .eco #bg{display:none}
 .eco #player{display:block;width:356px;max-width:100%;height:200px;margin:0 auto;box-shadow:none}
+.grip{margin-left:auto;padding:8px 10px;cursor:grab;touch-action:none;color:var(--mut)}
+#bar{width:100%;height:22px;margin:8px 0 0;cursor:pointer}
 </style></head><body>
 <div id="bg"></div>
 <header><h1>♫ Birlikte Dinle</h1><div><button id="home">Odalar</button> <button id="eco"></button> <button id="copy" hidden>Davet linki</button></div></header>
@@ -51,21 +53,32 @@ li img{width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none}
   <section>
     <div id="player"></div>
     <p id="now">Sırada şarkı yok</p>
-    <progress id="bar" max="1" value="0"></progress><div id="time">0:00 / 0:00</div>
-    <div class="row ctl"><button id="back" aria-label="10 saniye geri">−10</button><button id="play" aria-label="Oynat veya duraklat">⏯</button><button id="fwd" aria-label="10 saniye ileri">+10</button><button id="next" aria-label="Sonraki">⏭</button></div>
+    <input id="bar" type="range" min="0" max="1000" value="0" aria-label="Şarkıda ileri geri sar"><div id="time">0:00 / 0:00</div>
+    <div class="row ctl"><button id="play" aria-label="Oynat veya duraklat">⏯</button><button id="next" aria-label="Sonraki">⏭</button></div>
     <div class="row"><label for="vol">Ses</label><input id="vol" type="range" min="0" max="100" value="70"></div>
   </section>
   <section><h2>Sıradakiler</h2><div class="row" style="margin:0 0 10px"><button id="shuffle">Karıştır</button><button id="clear">Tümünü temizle</button></div><ol id="list"></ol></section>
   </div>
 </main>
 <script src="/socket.io/socket.io.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 const $ = id => document.getElementById(id);
 const socket = io(), titles = {};
 let player, ready = false, state, loaded, got = 0, joined = false;
 
-let room, pass = '';
+let room, pass = '', dragging = false;
+if (window.Sortable) Sortable.create($('list'), {
+  handle: '.grip', animation: 150,
+  onStart: () => { dragging = true; },
+  onEnd: e => {
+    dragging = false;
+    const v = state.queue[e.oldIndex];
+    if (e.oldIndex !== e.newIndex) socket.emit('move', e.oldIndex, e.newIndex, v);
+    draw();
+  }
+});
 function enter(id, locked, given) {
   if (!window.YT || !YT.Player) return $('info').textContent = 'Oynatıcı yükleniyor, tekrar dene.';
   const p = given ?? (locked ? prompt('Oda şifresi:') : '');
@@ -127,6 +140,7 @@ function apply() {
   state.playing ? player.playVideo() : player.pauseVideo();
 }
 function draw() {
+  if (dragging) return;
   $('info').textContent = 'Odada ' + state.people + ' kişi var.';
   $('list').replaceChildren(...state.queue.map((v, i) => {
     const li = document.createElement('li');
@@ -139,13 +153,10 @@ function draw() {
     del.textContent = '✕'; del.ariaLabel = 'Sıradan sil';
     del.style.cssText = 'padding:4px 10px';
     del.onclick = e => { e.stopPropagation(); socket.emit('remove', i, v); };
-    for (const [d, icon, label] of [[-1, '↑', 'Yukarı taşı'], [1, '↓', 'Aşağı taşı']]) {
-      const b = document.createElement('button');
-      b.textContent = icon; b.ariaLabel = label;
-      b.style.cssText = 'padding:4px 9px' + (d < 0 ? ';margin-left:auto' : '');
-      b.onclick = e => { e.stopPropagation(); socket.emit('move', i, d, v); };
-      li.append(b);
-    }
+    const grip = document.createElement('span');
+    grip.textContent = '☰'; grip.className = 'grip';
+    grip.onclick = e => e.stopPropagation();
+    li.append(grip);
     li.append(del);
     return li;
   }));
@@ -176,9 +187,9 @@ setInterval(() => {
   if (!ready || !state) return;
   const v = state.queue[state.index], t = v ? player.getCurrentTime() || 0 : 0, d = v ? player.getDuration() || 0 : 0;
   $('now').textContent = v ? titles[v] || 'Yükleniyor...' : 'Sırada şarkı yok';
-  $('bar').value = d ? t / d : 0;
+  if (!scrubbing) $('bar').value = d ? Math.round(t / d * 1000) : 0;
   $('bg').style.backgroundImage = v ? 'url(https://i.ytimg.com/vi/' + v + '/hqdefault.jpg)' : 'none';
-  $('time').textContent = clock(t) + ' / ' + clock(d);
+  if (!scrubbing) $('time').textContent = clock(t) + ' / ' + clock(d);
 }, 500);
 const clean = t => new DOMParser().parseFromString(t, 'text/html').documentElement.textContent;
 function find(q) {
@@ -207,6 +218,10 @@ setEco(saved);
 $('eco').onclick = () => setEco(!document.body.classList.contains('eco'));
 $('shuffle').onclick = () => socket.emit('shuffle');
 $('clear').onclick = () => { if (confirm('Sıradaki tüm şarkılar herkes için silinsin mi?')) socket.emit('clear'); };
+let scrubbing = false;
+const target = () => (player.getDuration() || 0) * $('bar').value / 1000;
+$('bar').oninput = () => { if (!ready) return; scrubbing = true; $('time').textContent = clock(target()) + ' / ' + clock(player.getDuration() || 0); };
+$('bar').onchange = () => { scrubbing = false; if (ready && player.getDuration()) socket.emit('seek', target()); };
 $('add').onclick = () => {
   const list = $('link').value.match(/[?&]list=([\w-]+)/);
   if (list) return addList(list[1]);
@@ -217,8 +232,6 @@ $('add').onclick = () => {
 $('link').onkeydown = e => { if (e.key === 'Enter') $('add').click(); };
 $('vol').oninput = e => { if (ready) { player.unMute(); player.setVolume(+e.target.value); } };
 $('play').onclick = () => socket.emit('toggle');
-$('back').onclick = () => socket.emit('seek', -10);
-$('fwd').onclick = () => socket.emit('seek', 10);
 $('next').onclick = () => socket.emit('ended', state.index);
 $('copy').onclick = () => navigator.clipboard?.writeText(location.href).then(() => $('info').textContent = 'Link kopyalandı.');
 </script></body></html>

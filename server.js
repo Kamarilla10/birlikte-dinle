@@ -87,16 +87,17 @@ io.on('connection', s => {
     }
     send();
   });
-  s.on('move', (i, d, v) => {
-    if (!r || !Number.isInteger(i) || (d !== 1 && d !== -1)) return;
-    const j = i + d;
-    if (v === undefined || r.queue[i] !== v || r.queue[j] === undefined) return;
-    [r.queue[i], r.queue[j]] = [r.queue[j], r.queue[i]];
-    if (r.index === i) r.index = j; else if (r.index === j) r.index = i;
+  s.on('move', (from, to, v) => {
+    if (!r || !Number.isInteger(from) || !Number.isInteger(to)) return;
+    if (v === undefined || r.queue[from] !== v || r.queue[to] === undefined) return send();
+    r.queue.splice(to, 0, ...r.queue.splice(from, 1));
+    if (r.index === from) r.index = to;
+    else if (from < r.index && to >= r.index) r.index--;
+    else if (from > r.index && to <= r.index) r.index++;
     send();
   });
   s.on('toggle', () => { if (!r || !r.queue[r.index]) return; r.pos = pos(r); r.at = now(); r.playing = !r.playing; send(); });
-  s.on('seek', d => { if (!r || !Number.isFinite(d)) return; r.pos = Math.max(0, pos(r) + d); r.at = now(); send(); });
+  s.on('seek', t => { if (!r || !Number.isFinite(t)) return; r.pos = Math.max(0, t); r.at = now(); send(); });
   s.on('jump', i => { if (r && Number.isInteger(i) && r.queue[i]) { jump(i); send(); } });
   s.on('ended', i => {
     if (!r || i !== r.index) return;
