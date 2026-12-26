@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Birlikte Dinle</title>
+<style>
+:root{color-scheme:dark;--bg:#14122b;--card:#201d42;--fg:#f3f1ff;--mut:#a5a0cf;--ac:#ff8a65}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:980px;padding:24px 16px;background:var(--bg);color:var(--fg);font:15px/1.4 "Segoe UI",system-ui,sans-serif}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.6rem;margin:0}#info{color:var(--mut)}
+button,input{font:inherit;color:inherit;border:0;border-radius:999px;padding:11px 18px;background:#302c5e}
+button{cursor:pointer;font-weight:600}button:hover{filter:brightness(1.2)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#join,#add,#play{background:var(--ac);color:#22100a}
+main{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+section{background:var(--card);border-radius:20px;padding:14px;min-width:0}
+#player{width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}
+.row{display:flex;gap:8px;margin-top:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+input{flex:1;min-width:0}input[type=range]{padding:0;background:none;accent-color:var(--ac)}
+ol{list-style:none;margin:12px 0 0;padding:0;max-height:420px;overflow:auto}
+li{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;cursor:pointer}
+li:hover{background:#2b2753}li.on{background:#3a3470;color:var(--ac);font-weight:600}
+li img{width:64px;height:36px;object-fit:cover;border-radius:6px}
+body{max-width:1040px;background:radial-gradient(900px 500px at 15% -5%,#3b2a66,transparent),#0f0e1a;background-attachment:fixed;min-height:100vh}
+section{background:#ffffff0d;border:1px solid #ffffff17}
+#now{margin:14px 4px 0;font-size:1.2rem;font-weight:700}
+#bar{width:100%;height:5px;accent-color:var(--ac);display:block;margin-top:10px}
+#time{color:var(--mut);font-size:.85rem;text-align:right}
+.ctl button{width:52px;height:52px;padding:0;border-radius:50%;background:#ffffff14;font-size:1rem}
+.ctl #play{width:68px;height:68px;background:var(--ac);font-size:1.5rem}
+#join{display:block;margin:60px auto;padding:18px 44px;font-size:1.15rem}
+</style></head><body>
+<header><h1>Birlikte Dinle</h1><button id="copy">Oda linkini kopyala</button></header>
+<p id="info">Odaya katılıp linkini arkadaşına gönder.</p>
+<button id="join">Odaya katıl</button>
+<main id="app" hidden>
+  <section>
+    <div id="player"></div>
+    <p id="now">Sırada şarkı yok</p>
+    <progress id="bar" max="1" value="0"></progress><div id="time">0:00 / 0:00</div>
+    <div class="row ctl"><button id="back" aria-label="10 saniye geri">−10</button><button id="play" aria-label="Oynat veya duraklat">⏯</button><button id="fwd" aria-label="10 saniye ileri">+10</button><button id="next" aria-label="Sonraki">⏭</button></div>
+    <div class="row"><label for="vol">Ses</label><input id="vol" type="range" min="0" max="100" value="70"></div>
+  </section>
+  <section>
+    <div class="row" style="margin:0"><input id="link" placeholder="Şarkı ya da playlist linki"><button id="add">Sıraya ekle</button></div>
+    <ol id="list"></ol>
+  </section>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const $ = id => document.getElementById(id);
+if (!location.hash) location.hash = Math.random().toString(36).slice(2, 10);
+const socket = io(), titles = {};
+let player, ready = false, state, loaded, got = 0, joined = false;
+
+$('join').onclick = () => {
+  if (!window.YT || !YT.Player) return $('info').textContent = 'Oynatıcı yükleniyor, tekrar dene.';
+  $('join').hidden = true; $('app').hidden = false; joined = true;
+  player = new YT.Player('player', {
+    playerVars: { playsinline: 1, controls: 0, disablekb: 1 },
+    events: {
+      onReady: () => { ready = true; player.setVolume(+$('vol').value); socket.emit('join', location.hash.slice(1)); },
+      onStateChange: e => {
+        const d = player.getVideoData();
+        if (d.title && titles[d.video_id] !== d.title) { titles[d.video_id] = d.title; draw(); }
+        if (e.data === YT.PlayerState.ENDED) socket.emit('ended', state.index);
+      },
+      onError: () => { $('info').textContent = 'Bu parça burada çalınamıyor, atlanıyor.'; socket.emit('ended', state.index); }
+    }
+  });
+};
+socket.on('state', s => { state = s; got = Date.now(); apply(); draw(); });
+socket.on('connect', () => { if (ready) socket.emit('join', location.hash.slice(1)); });
+
+function apply() {
+  const v = state.queue[state.index];
+  if (!v) return player.stopVideo();
+  const t = state.pos + (state.playing ? (Date.now() - got) / 1000 : 0);
+  const key = state.index + v;
+  if (loaded !== key) {
+    loaded = key;
+    player[state.playing ? 'loadVideoById' : 'cueVideoById'](v, t);
+    return;
+  }
+  if (Math.abs(player.getCurrentTime() - t) > 2) player.seekTo(t, true);
+  state.playing ? player.playVideo() : player.pauseVideo();
+}
+function draw() {
+  $('info').textContent = 'Odada ' + state.people + ' kişi var.';
+  $('list').replaceChildren(...state.queue.map((v, i) => {
+    const li = document.createElement('li');
+    const img = new Image();
+    img.src = 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg'; img.alt = '';
+    li.append(img, titles[v] || (i + 1) + '. parça');
+    li.className = i === state.index ? 'on' : '';
+    li.onclick = () => socket.emit('jump', i);
+    return li;
+  }));
+}
+setInterval(() => { if (joined && ready && state && state.playing) socket.emit('sync'); }, 5000);
+function addList(list) {
+  $('info').textContent = 'Liste okunuyor...';
+  const box = document.createElement('div'), el = document.createElement('div');
+  box.style.cssText = 'position:absolute;left:-9999px';
+  box.append(el); document.body.append(box);
+  let tries = 0, timer;
+  const temp = new YT.Player(el, {
+    playerVars: { listType: 'playlist', list },
+    events: { onReady: () => {
+      temp.mute();
+      timer = setInterval(() => {
+        const ids = temp.getPlaylist();
+        if (!ids?.length && ++tries < 20) return;
+        clearInterval(timer); temp.destroy(); box.remove();
+        if (ids?.length) { socket.emit('add', ids); $('link').value = ''; }
+        else $('info').textContent = 'Liste okunamadı. Gizlilik ayarı "Herkese açık" veya "Liste dışı" olmalı.';
+      }, 500);
+    } }
+  });
+}
+const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+setInterval(() => {
+  if (!ready || !state) return;
+  const v = state.queue[state.index], t = v ? player.getCurrentTime() || 0 : 0, d = v ? player.getDuration() || 0 : 0;
+  $('now').textContent = v ? titles[v] || 'Yükleniyor...' : 'Sırada şarkı yok';
+  $('bar').value = d ? t / d : 0;
+  $('time').textContent = clock(t) + ' / ' + clock(d);
+}, 500);
+$('add').onclick = () => {
+  const list = $('link').value.match(/[?&]list=([\w-]+)/);
+  if (list) return addList(list[1]);
+  const m = $('link').value.match(/(?:[?&]v=|youtu\.be\/|shorts\/)([\w-]{11})/);
+  if (!m) return $('info').textContent = 'Şarkı linki bulunamadı. Şarkıda "Paylaş" ile linki kopyala.';
+  socket.emit('add', m[1]); $('link').value = '';
+};
+$('link').onkeydown = e => { if (e.key === 'Enter') $('add').click(); };
+$('vol').oninput = e => { if (ready) { player.unMute(); player.setVolume(+e.target.value); } };
+$('play').onclick = () => socket.emit('toggle');
+$('back').onclick = () => socket.emit('seek', -10);
+$('fwd').onclick = () => socket.emit('seek', 10);
+$('next').onclick = () => socket.emit('ended', state.index);
+$('copy').onclick = () => navigator.clipboard?.writeText(location.href).then(() => $('info').textContent = 'Link kopyalandı.');
+</script></body></html>
