@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Tabu Online</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#2b1560;--panel:#3d2285;--card:#fff;--ink:#1d1140;--sun:#ffd23f;--red:#e8384f;--green:#17a673;--soft:#c9bbf2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font:600 17px/1.45 Nunito,system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:20px 16px;display:flex;flex-direction:column;gap:14px;text-align:center}
+h1,h2,.word{font-family:'Baloo 2',Impact,sans-serif;font-weight:800;margin:0;line-height:1.1}
+h1{font-size:96px;color:var(--sun);text-shadow:0 7px 0 var(--red);transform:rotate(-4deg);margin:10px 0}
+h2{font-size:34px;overflow-wrap:anywhere}
+button{font:800 22px 'Baloo 2',Impact,sans-serif;border:0;border-radius:16px;padding:15px;background:var(--sun);color:var(--ink);box-shadow:0 5px 0 #0006;cursor:pointer}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #0006}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.alt{background:var(--panel);color:#fff}
+.box{background:var(--panel);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;text-align:left}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+input,select{font:800 17px Nunito,system-ui,sans-serif;border:0;border-radius:10px;padding:10px;color:var(--ink);background:#fff}
+input{width:100%}select{min-width:110px}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.score{background:var(--panel);border-radius:16px;padding:10px;border:3px solid transparent;overflow-wrap:anywhere}
+.score.on{border-color:var(--sun)}
+.score b{display:block;font:800 42px 'Baloo 2',Impact,sans-serif}
+.top{display:flex;justify-content:space-between;align-items:center}
+.top button{font-size:16px;padding:8px 14px}
+.time{font:800 44px 'Baloo 2',Impact,sans-serif;color:var(--sun)}
+.low{color:#ff7385}
+.bar{height:8px;border-radius:9px;background:var(--panel);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sun)}
+.card{background:var(--card);color:var(--ink);border-radius:26px;overflow:hidden;border:6px solid var(--sun)}
+.word{background:var(--sun);padding:16px 8px;font-size:38px}
+.card ul{list-style:none;margin:0;padding:8px 16px 14px}
+.card li{padding:9px;font-weight:800;font-size:22px;border-bottom:2px solid #eee8fb}
+.card li:last-child{border:0}
+.acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.acts button{padding:18px 4px;color:#fff}
+.log{display:flex;justify-content:space-between;gap:8px}
+p{margin:0;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.chip{font-size:16px;padding:8px 14px}
+.gold{border-color:#c88a00;box-shadow:0 0 28px #ffc93c}.gold .word,.tag{background:linear-gradient(100deg,#f7b500,#fff0a8,#f7b500)}.tag{font-weight:800;font-size:14px;padding-top:8px}
+</style></head><body><a href="/" style="display:inline-block;margin:12px 16px 0;color:#ffd23f;text-decoration:none">← Ana sayfa</a><main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const RAW=`DENİZ:Su,Mavi,Yüzmek,Dalga,Plaj
+TELEFON:Aramak,Cep,Konuşmak,Mesaj,Ekran
+DOKTOR:Hastane,Hasta,İlaç,Muayene,Sağlık
+PİZZA:İtalyan,Hamur,Peynir,Dilim,Fırın
+UÇAK:Uçmak,Pilot,Havalimanı,Kanat,Gökyüzü
+ÖĞRETMEN:Okul,Ders,Öğrenci,Sınıf,Tahta
+FUTBOL:Top,Gol,Maç,Kale,Saha
+KEDİ:Miyav,Köpek,Hayvan,Tüy,Fare
+ÇAY:Demlik,Bardak,İçmek,Sıcak,Rize
+AYNA:Bakmak,Yansıma,Cam,Görmek,Yüz
+YAĞMUR:Islak,Şemsiye,Bulut,Damla,Hava
+DÜĞÜN:Gelin,Damat,Evlilik,Takı,Halay
+BUZDOLABI:Soğuk,Mutfak,Yemek,Beyaz eşya,Buzluk
+ASANSÖR:Kat,Merdiven,Bina,Düğme,Binmek
+KÜTÜPHANE:Kitap,Okumak,Sessiz,Raf,Ödünç
+GÜNEŞ:Sıcak,Işık,Yaz,Sarı,Gökyüzü
+SİNEMA:Film,Mısır,Perde,Bilet,Salon
+BERBER:Saç,Sakal,Tıraş,Makas,Kesmek
+DONDURMA:Külah,Soğuk,Yaz,Maraş,Yalamak
+ANAHTAR:Kapı,Kilit,Açmak,Ev,Çilingir
+RÜYA:Uyku,Görmek,Gece,Kabus,Yatak
+MARKET:Alışveriş,Kasa,Sepet,Bakkal,Almak
+GÖZLÜK:Göz,Cam,Görmek,Numara,Çerçeve
+ÇİKOLATA:Kakao,Tatlı,Süt,Kahverengi,Bitter
+TRAFİK:Araba,Yol,Işık,Korna,Sıkışıklık
+ASTRONOT:Uzay,Ay,Roket,NASA,Yıldız
+KAHVALTI:Sabah,Yumurta,Peynir,Zeytin,Öğün
+İTFAİYE:Yangın,Ateş,Söndürmek,Hortum,Kırmızı
+SAAT:Zaman,Kol,Dakika,Akrep,Alarm
+PİKNİK:Mangal,Orman,Örtü,Sepet,Doğa
+DİŞ FIRÇASI:Macun,Ağız,Temizlemek,Sabah,Banyo
+KORSAN:Gemi,Hazine,Papağan,Kanca,Deniz
+BAKLAVA:Tatlı,Antep,Fıstık,Şerbet,Yufka
+HIRSIZ:Çalmak,Polis,Soymak,Gece,Maske
+KARDAN ADAM:Kış,Havuç,Soğuk,Atkı,Erimek
+ŞOFÖR:Araba,Sürmek,Direksiyon,Ehliyet,Otobüs
+SINAV:Soru,Not,Okul,Çalışmak,Kopya
+AĞAÇ:Yaprak,Dal,Orman,Kök,Meyve
+KUMANDA:Televizyon,Kanal,Tuş,Pil,Uzaktan
+HAMAM:Kese,Köpük,Yıkanmak,Tellak,Sıcak
+BALON:Hava,Şişirmek,Patlamak,Uçmak,Parti
+ASKER:Ordu,Nöbet,Tezkere,Üniforma,Komutan
+MÜZE:Tarih,Eser,Sergi,Gezmek,Eski
+SİVRİSİNEK:Isırmak,Kan,Yaz,Kaşınmak,Vızıltı
+PASAPORT:Yurt dışı,Vize,Seyahat,Kimlik,Gümrük
+LİMON:Ekşi,Sarı,Sıkmak,Limonata,C vitamini
+YASTIK:Uyku,Baş,Yatak,Yumuşak,Yorgan
+İNTERNET:Wifi,Bilgisayar,Site,Google,Bağlantı
+DEVE:Çöl,Hörgüç,Kervan,Susuz,Hayvan
+MİKROFON:Ses,Şarkı,Konuşmak,Sahne,Hoparlör
+FIRIN:Ekmek,Pişirmek,Sıcak,Simit,Hamur
+AŞÇI:Yemek,Mutfak,Restoran,Şef,Önlük
+SEMAVER:Çay,Demlemek,Su,Kömür,Piknik
+NASRETTİN HOCA:Fıkra,Eşek,Akşehir,Göl,Kazan
+BİSİKLET:Pedal,Tekerlek,Sürmek,Zincir,Gidon
+HEDİYE:Doğum günü,Paket,Vermek,Sürpriz,Almak
+DEPREM:Sallanmak,Fay,Bina,Yer,Richter
+KOLONYA:Limon,Koku,Bayram,El,İkram
+FOTOĞRAF:Kamera,Çekmek,Resim,Poz,Albüm
+ŞEMSİYE:Yağmur,Açmak,Islanmak,Güneş,Sap
+#Oyun
+MINECRAFT:Blok,Creeper,Kazmak,Steve,Craft
+GTA:Araba,Polis,Silah,Los Santos,Görev
+VALORANT:Ajan,Spike,Riot,Nişan,Jett
+COUNTER STRIKE:Bomba,Terörist,AWP,Steam,Dust
+LOL:Şampiyon,Koridor,Riot,Orman,Minyon
+PUBG:Paraşüt,Alan,Tavuk,Loot,Hayatta kalmak
+FORTNITE:Dans,İnşa,Paraşüt,Skin,Epic
+MARIO:Mantar,Nintendo,Zıplamak,Prenses,Tesisatçı
+RESIDENT EVIL:Zombi,Korku,Virüs,Capcom,Umbrella
+THE WITCHER:Geralt,Canavar,Kılıç,Büyü,Netflix
+AMONG US:Hain,Uzay,Oylama,Şüpheli,Görev
+ROBLOX:Çocuk,Robux,Karakter,Harita,Blok
+PES:Futbol,FIFA,Maç,Konami,Kol
+SILENT HILL:Sis,Korku,Kasaba,Hemşire,Konami
+ELDEN RING:Zor,Boss,Souls,Ölmek,At
+LAG:İnternet,Ping,Donmak,Gecikme,Oyun
+#Anime
+NARUTO:Ninja,Hokage,Sasuke,Ramen,Tilki
+ONE PIECE:Korsan,Luffy,Hazine,Gemi,Şapka
+ATTACK ON TITAN:Dev,Eren,Duvar,Levi,İnsan
+DEATH NOTE:Defter,İsim,Ölüm,Kira,Elma
+DRAGON BALL:Goku,Top,Saiyan,Saç,Ejderha
+DEMON SLAYER:İblis,Tanjiro,Nezuko,Kılıç,Nefes
+JUJUTSU KAISEN:Lanet,Gojo,Sukuna,Parmak,Büyü
+POKEMON:Pikachu,Ash,Top,Yakalamak,Evrim
+ONE PUNCH MAN:Saitama,Kel,Yumruk,Kahraman,Güçlü
+TOKYO GHOUL:Kaneki,Et,Maske,Göz,Gulyabani
+HUNTER X HUNTER:Gon,Killua,Avcı,Sınav,Nen
+BLEACH:Ichigo,Kılıç,Ruh,Turuncu,Shinigami
+MANGA:Çizgi roman,Japon,Okumak,Sayfa,Anime
+COSPLAY:Kostüm,Karakter,Giyinmek,Peruk,Fuar
+SENPAI:Japon,Abi,Fark etmek,Okul,Büyük
+#Dizi-Film
+KURTLAR VADİSİ:Polat,Memati,Mafya,Çakır,Silah
+LEYLA İLE MECNUN:İsmail Abi,Komedi,Erdal,Aşk,Gemi
+BEHZAT Ç:Ankara,Komiser,Polis,Cinayet,Harun
+RECEP İVEDİK:Komedi,Şahan,Kaba,Göbek,Film
+G.O.R.A:Cem Yılmaz,Uzay,Arif,Komutan,Logar
+HARRY POTTER:Büyü,Asa,Hogwarts,Gözlük,Voldemort
+BREAKING BAD:Walter,Kimya,Öğretmen,Jesse,Heisenberg
+GAME OF THRONES:Ejderha,Taht,Kış,Kral,Stark
+TITANIC:Gemi,Buzdağı,Batmak,Jack,Rose
+JOKER:Batman,Gülmek,Palyaço,Kötü,Makyaj
+STRANGER THINGS:Netflix,Çocuk,Eleven,Canavar,Ters
+SQUID GAME:Kore,Oyun,Para,Bebek,Ölmek
+YÜZÜKLERİN EFENDİSİ:Frodo,Hobbit,Gandalf,Gollum,Yol
+AVATAR:Mavi,Pandora,Ağaç,Cameron,Uzaylı
+FRAGMAN:Tanıtım,Film,İzlemek,Kısa,Sinema
+#Spor
+BASKETBOL:Pota,Top,NBA,Smaç,Uzun
+PENALTI:Kaleci,Gol,Vuruş,Nokta,Faul
+OFSAYT:Çizgi,Hakem,Bayrak,İleri,Futbol
+VOLEYBOL:File,Smaç,Sultanlar,Servis,Top
+HALTER:Ağırlık,Kaldırmak,Naim,Güç,Bar
+YAĞLI GÜREŞ:Kırkpınar,Pehlivan,Edirne,Kispet,Er meydanı
+OLİMPİYAT:Madalya,Meşale,Halka,Yarış,Dört yıl
+BOKS:Ring,Yumruk,Eldiven,Nakavt,Maç
+#Yemek
+LAHMACUN:Kıyma,Hamur,Limon,Maydanoz,İnce
+MENEMEN:Yumurta,Domates,Biber,Soğan,Kahvaltı
+ÇİĞ KÖFTE:Acı,Bulgur,Marul,Yoğurmak,Adıyaman
+KOKOREÇ:Bağırsak,Ekmek,Baharat,Sokak,Kuzu
+MANTI:Yoğurt,Kayseri,Hamur,Kıyma,Sarımsak
+KÜNEFE:Peynir,Hatay,Tatlı,Kadayıf,Şerbet
+TURŞU:Salatalık,Sirke,Kavanoz,Ekşi,Lahana
+AYRAN:Yoğurt,Su,Tuz,İçmek,Köpük
+#Teknoloji
+YAPAY ZEKA:Robot,ChatGPT,Bilgisayar,Öğrenmek,Claude
+YOUTUBE:Video,Abone,İzlemek,Kanal,Google
+ŞARJ ALETİ:Telefon,Pil,Kablo,Priz,Takmak
+KULAKLIK:Müzik,Ses,Takmak,Dinlemek,Bluetooth
+SELFIE:Fotoğraf,Kamera,Kendin,Çekmek,Poz
+DRONE:Uçmak,Kamera,Kumanda,Pervane,Hava
+INSTAGRAM:Beğeni,Hikaye,Takipçi,Fotoğraf,Reels
+#Coğrafya-Tarih
+KAPADOKYA:Balon,Peribacası,Nevşehir,Turist,Kaya
+PİRAMİT:Mısır,Firavun,Üçgen,Mumya,Çöl
+ATATÜRK:Cumhuriyet,Samsun,Kurucu,Anıtkabir,Lider
+İSTANBUL:Boğaz,Köprü,Galata,Fetih,Şehir
+VOLKAN:Lav,Yanardağ,Patlamak,Kül,Dağ
+EYFEL KULESİ:Paris,Fransa,Demir,Yüksek,Turist
+FETİH:1453,Fatih,İstanbul,Bizans,Gemi
+#Günlük yaşam
+YORGAN:Uyku,Yatak,Örtmek,Kış,Sıcak
+TERLİK:Ayak,Ev,Giymek,Anne,Banyo
+ÇAMAŞIR MAKİNESİ:Yıkamak,Deterjan,Kirli,Kıyafet,Dönmek
+ÜTÜ:Kırışık,Gömlek,Sıcak,Buhar,Masa
+CÜZDAN:Para,Kart,Cep,Kimlik,Deri
+FATURA:Ödemek,Elektrik,Su,Para,Ay
+KOMŞU:Apartman,Yan,Kapı,Ev,Oturmak
+TAKSİ:Sarı,Araba,Durak,Taksimetre,Şoför
+METROBÜS:Kalabalık,İstanbul,Durak,Otobüs,Köprü
+ECZANE:İlaç,Reçete,Nöbetçi,Hasta,Doktor
+PAZARTESİ:Gün,Hafta,Sendrom,İş,Okul
+TATİL:Deniz,Otel,Yaz,Dinlenmek,Gezmek
+HAPŞIRMAK:Burun,Çok yaşa,Nezle,Toz,Grip
+HORLAMAK:Uyku,Ses,Gece,Burun,Rahatsız
+DEDİKODU:Konuşmak,Arkasından,Laf,Komşu,Gıybet
+KUAFÖR:Saç,Boya,Fön,Kadın,Makas
+ASKI:Kıyafet,Dolap,Asmak,Mont,Omuz
+MUM:Işık,Ateş,Elektrik,Yakmak,Pasta
+SÜPÜRGE:Temizlik,Toz,Elektrikli,Yer,Cadı
+ZİL:Kapı,Çalmak,Ses,Teneffüs,Basmak
+BAYRAM:Şeker,El öpmek,Harçlık,Tatil,Ziyaret
+YOKLAMA:Sınıf,Öğretmen,Burada,İsim,Devamsızlık
+ÇARŞAF:Yatak,Sermek,Beyaz,Örtü,Nevresim
+KREDİ KARTI:Banka,Para,Limit,Taksit,Borç
+#Yemek
+DÖNER:Et,Kesmek,Dürüm,Tavuk,Dönmek
+İSKENDER:Bursa,Tereyağı,Yoğurt,Döner,Pide
+SİMİT:Susam,Halka,Çay,Fırın,Sokak
+PİLAV:Pirinç,Tereyağı,Nohut,Tane,Lapa
+KARPUZ:Yaz,Kırmızı,Çekirdek,Yeşil,Dilim
+SUCUK:Yumurta,Sarımsak,Kangal,Et,Afyon
+TİRAMİSU:İtalyan,Kahve,Tatlı,Kedi dili,Krema
+SUSHI:Japon,Balık,Pirinç,Çubuk,Çiğ
+MIDYE DOLMA:Limon,Deniz,Pirinç,Kabuk,İzmir
+SALEP:Kış,Tarçın,Süt,Sıcak,İçmek
+PATLAMIŞ MISIR:Sinema,Film,Tuzlu,Patlak,Kova
+ACI BİBER:Yakmak,Ağız,Kırmızı,Sos,Urfa
+#Hayvan-Doğa
+PENGUEN:Kutup,Buz,Kuş,Uçamaz,Siyah beyaz
+ZÜRAFA:Boyun,Uzun,Afrika,Leke,Yaprak
+BUKALEMUN:Renk,Değiştirmek,Sürüngen,Dil,Kamuflaj
+YARASA:Gece,Mağara,Uçmak,Vampir,Ters
+AHTAPOT:Kol,Sekiz,Deniz,Mürekkep,Vantuz
+KİRPİ:Diken,Batmak,Küçük,Top,Hayvan
+PAPAĞAN:Konuşmak,Kuş,Tekrar,Renkli,Korsan
+GÖKKUŞAĞI:Yedi,Renk,Yağmur,Güneş,Yay
+ŞELALE:Su,Akmak,Yüksek,Düşmek,Manavgat
+KARINCA:Küçük,Yuva,Çalışkan,Ağustos böceği,Kraliçe
+#Meslek
+PİLOT:Uçak,Uçmak,Kaptan,Kokpit,Gökyüzü
+AVUKAT:Mahkeme,Dava,Savunmak,Hukuk,Hakim
+MUHTAR:Mahalle,Seçim,İkametgah,Köy,Mühür
+TERZİ:Dikiş,İğne,İplik,Kumaş,Paça
+KUYUMCU:Altın,Yüzük,Gram,Bilezik,Takı
+KASAP:Et,Bıçak,Kıyma,Kurban,Satır
+DALGIÇ:Deniz,Tüp,Dalmak,Palet,Derin
+SUNUCU:Televizyon,Program,Mikrofon,Haber,Konuşmak
+TESİSATÇI:Su,Musluk,Boru,Kaçak,Tamir
+CANKURTARAN:Havuz,Plaj,Boğulmak,Yüzmek,Kule
+#Oyun
+ZULA:Silah,Türk,Nişan,Online,FPS
+METİN2:Kılıç,Taş,Kasmak,Eski,Kore
+TETRIS:Blok,Şekil,Dizmek,Düşmek,Satır
+SATRANÇ:Şah,Mat,At,Vezir,Tahta
+OKEY:Taş,Istaka,Kahve,Dört kişi,Çifte
+SUBWAY SURFERS:Koşmak,Tren,Kaçmak,Altın,Telefon
+BRAWL STARS:Kupa,Supercell,Karakter,Telefon,Kutu
+CLASH OF CLANS:Köy,Klan,Saldırı,Altın,Supercell
+THE SIMS:Ev,Karakter,Hayat,Simülasyon,Havuz
+GOD OF WAR:Kratos,Tanrı,Balta,Oğlan,PlayStation
+RED DEAD:Kovboy,At,Arthur,Western,Rockstar
+ROCKET LEAGUE:Araba,Top,Gol,Uçmak,Maç
+#Anime
+SPY X FAMILY:Anya,Casus,Aile,Fıstık,Suikastçı
+CHAINSAW MAN:Testere,Denji,Şeytan,Makima,Pochita
+MY HERO ACADEMIA:Kahraman,Deku,Güç,Okul,All Might
+STUDIO GHIBLI:Miyazaki,Film,Totoro,Japon,Çizim
+SAILOR MOON:Ay,Kız,Dönüşmek,Savaşçı,Kedi
+CAPTAIN TSUBASA:Futbol,Top,Japon,Şut,Saha
+#Dizi-Film
+AVRUPA YAKASI:Burhan,Gülse,Dergi,Komedi,Nişantaşı
+ÇOCUKLAR DUYMASIN:Haluk,Meltem,Taş fırın,Light erkek,Aile
+EZEL:İntikam,Ramiz,Dayı,Eyşan,Kumar
+HABABAM SINIFI:Okul,İnek Şaban,Mahmut Hoca,Kemal Sunal,Öğrenci
+ÇUKUR:Yamaç,Mahalle,Dövme,Koçovalı,Mafya
+ÖRÜMCEK ADAM:Ağ,Peter,Marvel,Isırmak,Kırmızı
+IRON MAN:Demir,Zırh,Tony,Marvel,Zengin
+SHREK:Yeşil,Dev,Eşek,Fiona,Bataklık
+ARKA SOKAKLAR:Polis,Rıza Baba,Mesut,Bitmeyen,Ekip
+THE WALKING DEAD:Zombi,Yürümek,Rick,Virüs,Ölü
+#Spor
+SERBEST VURUŞ:Baraj,Faul,Top,Gol,Frikik
+DERBİ:Maç,Fener,Galatasaray,Rakip,Büyük
+KIRMIZI KART:Hakem,Atılmak,Sarı,Faul,Ceza
+MARATON:Koşu,Uzun,Kilometre,Yarış,Nefes
+MASA TENİSİ:Raket,Pinpon,File,Top,Küçük
+FORMULA 1:Araba,Yarış,Pist,Pilot,Hız
+#Teknoloji
+WHATSAPP:Mesaj,Grup,Yeşil,Mavi tik,Telefon
+KLAVYE:Tuş,Yazmak,Bilgisayar,Harf,Fare
+QR KOD:Okutmak,Kare,Kamera,Menü,Siyah
+HACKER:Şifre,Çalmak,Bilgisayar,Siber,Kapüşon
+POWERBANK:Şarj,Taşınabilir,Pil,Telefon,Yedek
+NAVİGASYON:Harita,Yol,Tarif,Konum,Araba
+#Coğrafya-Tarih
+KUTUP:Buz,Soğuk,Ayı,Kuzey,Penguen
+AMAZON:Orman,Nehir,Brezilya,Yağmur,Kargo
+ÇİN SEDDİ:Duvar,Uzun,Asya,Uzay,Moğol
+PAMUKKALE:Denizli,Beyaz,Traverten,Kaplıca,Turist
+OSMANLI:Padişah,İmparatorluk,Saray,Tarih,Fatih
+MARS:Gezegen,Kırmızı,Uzay,Elon Musk,Roket
+#Oyun
+CS SKIN:Bıçak,Pahalı,Kasa,Steam,Kaplama
+MORTAL KOMBAT:Dövüş,Fatality,Kan,Sub-Zero,Scorpion
+FAR CRY:Ada,Vaas,Silah,Ubisoft,Açık dünya
+ASSASSIN'S CREED:Suikast,Ezio,Atlamak,Bıçak,Tapınakçı
+NEED FOR SPEED:Araba,Yarış,Polis,Modifiye,Hız
+HALF LIFE:Gordon,Levye,Valve,Üç,Bilim
+CANDY CRUSH:Şeker,Patlatmak,Telefon,Seviye,Eşleştirmek
+OVERWATCH:Blizzard,Kahraman,Takım,Tracer,Nişan
+LAST OF US:Joel,Ellie,Mantar,Zombi,Dizi
+CYBERPUNK:Gelecek,Keanu,Night City,Robot,Bug
+#Anime
+BORUTO:Naruto,Oğul,Ninja,Köy,Devam
+FAIRY TAIL:Büyü,Natsu,Lonca,Ateş,Ejderha
+BLUE LOCK:Futbol,Forvet,Ego,Gol,Isagi
+HAIKYUU:Voleybol,Hinata,Smaç,Zıplamak,Karga
+FRIEREN:Elf,Büyücü,Yolculuk,Uzun yaşam,Himmel
+SOLO LEVELING:Kore,Avcı,Seviye,Gölge,Zindan
+SWORD ART ONLINE:Oyun,Kirito,Kılıç,Sanal,Asuna
+VINLAND SAGA:Viking,Thorfinn,İntikam,Gemi,Savaş
+FULLMETAL ALCHEMIST:Simya,Kardeş,Metal,Edward,Zırh
+CODE GEASS:Lelouch,Göz,Emir,İsyan,Robot
+#Dizi-Film
+PRISON BREAK:Hapishane,Kaçmak,Dövme,Michael,Plan
+LA CASA DE PAPEL:Soygun,Maske,Profesör,Para,İspanya
+FRIENDS:Kahve,Arkadaş,Komedi,Joey,New York
+SHERLOCK:Dedektif,Watson,İngiliz,Cinayet,Zeka
+MATRİX:Neo,Hap,Kırmızı,Simülasyon,Mermi
+INTERSTELLAR:Uzay,Kara delik,Zaman,Nolan,Baba
+YEDİNCİ KOĞUŞTAKİ MUCİZE:Ağlamak,Baba,Kız,Hapishane,Memo
+AİLE ARASINDA:Komedi,Engin,Demet,Düğün,Gülse
+THOR:Çekiç,Yıldırım,Loki,Marvel,Tanrı
+BUZ DEVRİ:Mamut,Sincap,Palamut,Sid,Animasyon
+#Spor
+KÜREK:Tekne,Su,Çekmek,Yarış,Takım
+KAYAK:Kar,Dağ,Kış,Kaymak,Baton
+OKÇULUK:Yay,Hedef,Mete,Nişan,Atmak
+TENİS:Raket,Kort,Top,File,Wimbledon
+TRANSFER:Futbolcu,Kulüp,Para,Sözleşme,İmza
+TARAFTAR:Tribün,Bağırmak,Forma,Takım,Maç
+VAR:Video,Hakem,Ekran,Pozisyon,İncelemek
+FİTNESS:Salon,Kas,Ağırlık,Protein,Vücut
+#Yemek
+BÖREK:Yufka,Peynir,Kıyma,Tepsi,Su
+SARMA:Yaprak,Pirinç,Zeytinyağı,Dolma,Sarmak
+KURU FASULYE:Pilav,Gaz,Turşu,Milli,Tencere
+TANTUNİ:Mersin,Et,Dürüm,Sac,Pamuk yağı
+AŞURE:Muharrem,Nuh,Tatlı,Buğday,Komşu
+ŞALGAM:Adana,Mor,Acılı,Havuç,İçmek
+WAFFLE:Çikolata,Meyve,Kare,Hamur,Tatlı
+HAMBURGER:Ekmek,Köfte,McDonald's,Amerika,Patates
+#Teknoloji
+BLUETOOTH:Kablosuz,Bağlanmak,Mavi,Kulaklık,Eşleşmek
+ŞİFRE:Girmek,Unutmak,Güvenlik,Parola,Hesap
+EKRAN GÖRÜNTÜSÜ:Fotoğraf,Telefon,Kaydetmek,SS,Tuş
+NETFLIX:Dizi,Film,Abonelik,İzlemek,Kırmızı
+SPOTIFY:Müzik,Yeşil,Liste,Şarkı,Dinlemek
+MODEM:İnternet,Wifi,Kapatmak,Kablo,Işık
+TİKTOK:Video,Dans,Kısa,Akım,Kaydırmak
+#Coğrafya-Tarih
+NEMRUT:Dağ,Heykel,Adıyaman,Güneş,Kafa
+EFES:İzmir,Antik,Kütüphane,Selçuk,Harabe
+ROMA:İtalya,Sezar,Kolezyum,İmparatorluk,Gladyatör
+JAPONYA:Tokyo,Sushi,Anime,Ada,Samuray
+TRUVA:At,Çanakkale,Savaş,Tahta,Helen
+MALAZGİRT:1071,Alparslan,Anadolu,Selçuklu,Savaş
+#Hayvan-Doğa
+KANGURU:Zıplamak,Kese,Avustralya,Yavru,Boks
+TİMSAH:Diş,Gözyaşı,Sürüngen,Nil,Çanta
+FLAMİNGO:Pembe,Tek ayak,Kuş,Uzun,Boyun
+KAPLUMBAĞA:Yavaş,Kabuk,Tavşan,Ev,Yumurta
+BAYKUŞ:Gece,Kuş,Bilge,Göz,Uğursuz
+KÖPEKBALIĞI:Deniz,Diş,Yüzgeç,Jaws,Saldırmak
+ÇÖL:Kum,Sıcak,Deve,Kurak,Sahra
+ÇIĞ:Kar,Dağ,Düşmek,Kayak,Felaket
+#Meslek
+BERBER ÇIRAĞI:Saç,Süpürmek,Usta,Havlu,Öğrenmek
+KURYE:Paket,Motor,Teslim,Sipariş,Kargo
+GARSON:Restoran,Sipariş,Tepsi,Bahşiş,Servis
+MİMAR:Bina,Çizim,Sinan,Proje,İnşaat
+DİŞÇİ:Ağız,Dolgu,Koltuk,Çekmek,Çürük
+ÇİFTÇİ:Tarla,Traktör,Ekmek,Köy,Hasat
+İMAM:Cami,Namaz,Ezan,Hoca,Cemaat
+POSTACI:Mektup,Zarf,Kapı,Çanta,Dağıtmak
+#Oyun
+ZELDA:Link,Nintendo,Prenses,Kılıç,Macera
+SONIC:Kirpi,Mavi,Hızlı,Sega,Halka
+PAC-MAN:Sarı,Yemek,Hayalet,Labirent,Atari
+ANGRY BIRDS:Kuş,Domuz,Sapan,Kırmızı,Fırlatmak
+HOLLOW KNIGHT:Böcek,Zor,Çivi,Boşluk,Indie
+TEKKEN:Dövüş,Jin,Kombo,Atari salonu,King
+APEX:Battle royale,Efsane,Üçlü,Respawn,Atlamak
+DOTA:Valve,Koridor,Kahraman,Antik,MOBA
+GENSHIN IMPACT:Gacha,Anime,Paimon,Element,Açık dünya
+MAFIA:Tommy,Araba,Çete,İtalyan,Silah
+HITMAN:Kel,Suikast,47,Barkod,Kılık
+DARK SOULS:Zor,Ölmek,Ateş,Boss,Sinirlenmek
+STARDEW VALLEY:Çiftlik,Tarla,Piksel,Köy,Ekmek
+#Anime
+BLACK CLOVER:Asta,Büyü,Kitap,Bağırmak,Kral
+DR. STONE:Bilim,Taş,Senku,İcat,Medeniyet
+MOB PSYCHO:Telekinezi,Reigen,Yüz,Güç,Ruh
+YU-GI-OH:Kart,Düello,Firavun,Canavar,Deste
+BEYBLADE:Topaç,Döndürmek,Arena,Fırlatmak,Çocuk
+HEIDI:Dağ,Dede,Keçi,Peter,Clara
+TOTORO:Ghibli,Orman,Büyük,Tüylü,Otobüs
+YOUR NAME:Beden,Değiştirmek,Film,Kuyruklu yıldız,İp
+BERSERK:Guts,Büyük kılıç,Karanlık,Griffith,Manga
+JOJO:Poz,Stand,Dio,Garip,Yumruk
+RE ZERO:Subaru,Ölmek,Geri dönmek,Rem,Emilia
+STEINS GATE:Zaman,Mikrodalga,Mesaj,Bilim,Okabe
+AKATSUKI:Bulut,Pelerin,Itachi,Örgüt,Naruto
+SHARINGAN:Göz,Kırmızı,Uchiha,Kopyalamak,Sasuke
+KAMEHAMEHA:Goku,Enerji,El,Bağırmak,Atış
+HOKAGE:Lider,Köy,Naruto,Şapka,Ninja
+WAIFU:Eş,Anime,Kız,Sevmek,Yastık
+OTAKU:Hayran,Anime,Japon,Evde,Koleksiyon
+FILLER:Bölüm,Gereksiz,Hikaye,Atlamak,Manga
+ISEKAI:Başka dünya,Kamyon,Ölmek,Yeniden doğmak,Fantastik
+#Dizi-Film
+MUHTEŞEM YÜZYIL:Süleyman,Hürrem,Osmanlı,Saray,Padişah
+YAPRAK DÖKÜMÜ:Ali Rıza,Aile,Necla,Ağlamak,Roman
+ERTUĞRUL:Diriliş,Osmanlı,Kılıç,Alp,Savaş
+SÜPER BABA:Fiko,Eski,Aile,Çocuk,Mahalle
+YAHŞİ BATI:Cem Yılmaz,Kovboy,Aziz,Komedi,Amerika
+EYYVAH EYVAH:Ata Demirer,Klarnet,Demet,Komedi,Trakya
+AYLA:Kore,Asker,Kız,Ağlamak,Süleyman
+FAST AND FURIOUS:Araba,Aile,Vin Diesel,Yarış,Hız
+JOHN WICK:Köpek,İntikam,Keanu,Silah,Suikastçı
+INCEPTION:Rüya,DiCaprio,Topaç,Katman,Nolan
+FROZEN:Elsa,Buz,Kar,Anna,Disney
+TESTERE:Korku,Oyun,Tuzak,Kesmek,Bebek
+KORKU SEANSI:Ruh,Ev,Şeytan,Warren,Çığlık
+WEDNESDAY:Addams,Siyah,Dans,Netflix,El
+DARK:Alman,Zaman,Mağara,Netflix,Karışık
+THE BOYS:Kahraman,Homelander,Süt,Güç,Kötü
+#Spor
+KORNER:Köşe,Vuruş,Bayrak,Top,Orta
+TAÇ:El,Atmak,Çizgi,Top,Dışarı
+KALECİ:Eldiven,Kale,Kurtarmak,Gol,File
+HAKEM:Düdük,Kart,Maç,Yönetmek,Karar
+ANTRENÖR:Hoca,Takım,Çalıştırmak,Taktik,Kulübe
+DÜNYA KUPASI:Dört yıl,Milli,Futbol,Messi,Şampiyon
+MESSİ:Arjantin,Top,Barcelona,Kısa,Ronaldo
+RONALDO:Portekiz,Siu,Real Madrid,Gol,Messi
+ARDA GÜLER:Genç,Real Madrid,Fenerbahçe,Milli,Sol ayak
+ÇALIM:Geçmek,Top,Rakip,Dribling,Futbol
+RÖVEŞATA:Ters,Vuruş,Havada,Makas,Gol
+BOWLING:Top,Lobut,Devirmek,Pist,Strike
+BİLARDO:Istaka,Top,Masa,Delik,Yeşil
+DART:Ok,Hedef,Atmak,Tahta,Orta
+JUDO:Japon,Kuşak,Yere atmak,Minder,Dövüş
+TAEKWONDO:Tekme,Kore,Kuşak,Dövüş,Beyaz
+KARATE:Japon,Siyah kuşak,Tahta kırmak,Dövüş,Kimono
+YÜZME:Havuz,Kulaç,Su,Mayo,Bone
+SÖRF:Dalga,Tahta,Deniz,Kaymak,Okyanus
+KAYKAY:Tahta,Tekerlek,Rampa,Park,Kaymak
+PATEN:Tekerlek,Ayak,Kaymak,Buz,Dizlik
+BADMİNTON:Raket,Tüylü top,File,Vurmak,Hafif
+HENTBOL:El,Top,Kale,Pas,Salon
+RAGBİ:Amerika,Oval,Top,Sert,Koşmak
+ŞAMPİYONLAR LİGİ:Avrupa,Kupa,Müzik,Yıldız,UEFA
+HAT TRICK:Üç,Gol,Aynı maç,Futbolcu,Top
+UZATMA:Dakika,Maç,Son,Süre,Berabere
+KONDİSYON:Nefes,Koşmak,Yorulmak,Güç,Antrenman
+ESPOR:Oyun,Turnuva,Bilgisayar,Takım,Profesyonel
+#Yemek
+KEBAP:Et,Şiş,Adana,Mangal,Urfa
+PİDE:Fırın,Kıymalı,Ramazan,Hamur,Karadeniz
+MERCİMEK ÇORBASI:Limon,Sarı,Kaşık,Sıcak,Lokanta
+TARHANA:Çorba,Kış,Kurutmak,Yoğurt,Toz
+KUMPİR:Patates,Ortaköy,Kaşar,Malzeme,Fırın
+GÖZLEME:Sac,Teyze,Yufka,Peynir,Oklava
+İÇLİ KÖFTE:Bulgur,Kıyma,Kızartmak,Ceviz,Dış
+KARNIYARIK:Patlıcan,Kıyma,Fırın,Yarmak,Biber
+LOKUM:Tatlı,Kahve,Pudra,Yumuşak,İkram
+SÜTLAÇ:Süt,Pirinç,Fırın,Tatlı,Tarçın
+KAZANDİBİ:Yanık,Tatlı,Süt,Muhallebi,Alt
+HELVA:İrmik,Tahin,Tatlı,Cenaze,Kavurmak
+BAL:Arı,Petek,Tatlı,Kaymak,Kavanoz
+KAYMAK:Süt,Bal,Kahvaltı,Manda,Afyon
+PEKMEZ:Üzüm,Tahin,Tatlı,Kan,Şurup
+ZEYTİNYAĞI:Ayvalık,Sıkmak,Salata,Yeşil,Şişe
+NOHUT:Leblebi,Pilav,Humus,Sarı,Tane
+MAKARNA:İtalyan,Haşlamak,Sos,Öğrenci,Spagetti
+KETÇAP:Domates,Kırmızı,Mayonez,Sos,Patates
+TÜRK KAHVESİ:Cezve,Fal,Köpük,Fincan,Kız isteme
+ICE TEA:Soğuk,Şeftali,Limon,İçecek,Çay
+MUZ:Sarı,Maymun,Kabuk,Anamur,Meyve
+NAR:Kırmızı,Tane,Ekşi,Meyve,Yılbaşı
+#+18
+PENİS:Erkek,Organ,Alet,Uzun,Sertleşmek
+VAJİNA:Kadın,Organ,Doğum,Alt,Bölge
+TESTİS:Yumurta,Erkek,Top,Tekme,Sperm
+MEME UCU:Göğüs,Emmek,Sütyen,Sivri,Kadın
+MASTÜRBASYON:Kendi,El,Boşalmak,Yalnız,Porno
+BOŞALMAK:Orgazm,Sperm,Gelmek,Bitmek,Zevk
+ERKEN BOŞALMA:Hızlı,Erkek,Performans,Dakika,Utanmak
+SERTLEŞME:Penis,Kalkmak,Viagra,Sabah,Erkek
+SPERM:Döl,Erkek,Yumurta,Hamile,Boşalmak
+ORGAZM:Zirve,Zevk,Boşalmak,Taklit,Yatak
+ORAL SEKS:Ağız,Yalamak,Emmek,Aşağı,İlişki
+ANAL SEKS:Arka,Popo,Delik,Kayganlaştırıcı,İlişki
+69:Sayı,Pozisyon,Ters,Ağız,Aynı anda
+DOMALMAK:Eğilmek,Arka,Popo,Pozisyon,Köpek
+MİSYONER:Pozisyon,Üstte,Klasik,Yatak,Altta
+ÜÇLÜ İLİŞKİ:Threesome,Üç kişi,Fantezi,Yatak,Grup
+PORNO:Film,Video,Site,İzlemek,Çıplak
+GİZLİ SEKME:Tarayıcı,Geçmiş,Porno,Chrome,Silmek
+VİBRATÖR:Titreşim,Oyuncak,Kadın,Pil,Zevk
+ŞİŞME BEBEK:Oyuncak,Hava,Yalnız,Plastik,Erkek
+SEKS SHOP:Dükkan,Oyuncak,Satmak,Yetişkin,Almanya
+PREZERVATİF:Kondom,Korunmak,Eczane,Takmak,Hamile
+KAYGANLAŞTIRICI:Jel,Islak,Sürmek,Kuru,Eczane
+KIRBAÇ:Vurmak,Deri,BDSM,Acı,At
+BDSM:Bağlamak,Kırbaç,Acı,Efendi,Kelepçe
+AZMAK:Tahrik,İstek,Heyecan,Abaza,Seks
+ABAZA:Aç,Azgın,Erkek,Uzun süre,Seks
+SEVİŞME SESİ:İnlemek,Komşu,Duvar,Yatak,Gece
+ARABADA SEVİŞMEK:Cam,Buhar,Arka koltuk,Park,Sallanmak
+TEK GECELİK:İlişki,Sabah,Yabancı,Kaçmak,Bir kere
+NUDE:Çıplak,Fotoğraf,Göndermek,Mesaj,Sızmak
+SEXTING:Mesaj,Yazışmak,Azdırmak,Nude,Telefon
+STRİPTİZ:Soyunmak,Dans,Direk,Kulüp,Para
+ESCORT:Para,Otel,Hizmet,Gece,Eşlik
+GENELEV:Para,Kadın,Kerhane,Ev,Askerlik
+G NOKTASI:Kadın,Bulmak,Zevk,Parmak,İç
+BEKARET:İlk kez,Kız,Kaybetmek,Kemer,Milli
+MİLLİ OLMAK:İlk kez,Bekaret,Seks,Erkek,Takım
+PERFORMANS KAYGISI:Kalkmamak,Heyecan,Yatak,Erkek,Stres
+TANGA:İç çamaşırı,İp,Popo,Külot,İnce
+OSURMAK:Gaz,Koku,Ses,Fasulye,Popo
+SIÇMAK:Tuvalet,Kaka,Büyük,Oturmak,Klozet
+İŞEMEK:Çiş,Tuvalet,Sidik,Ayakta,Pisuar
+KUSMAK:Mide,İçki,Klozet,Bulantı,Çıkarmak
+EREKSİYON:Sertleşmek,Penis,Kalkmak,Çadır,Sabah
+CİNSEL PERHİZ:Uzak durmak,Seks,Yapmamak,Süre,Dayanmak
+YATAK GICIRTISI:Ses,Yay,Sallanmak,Komşu,Sevişmek
+ISLAK RÜYA:Uyku,Boşalmak,Gece,Sabah,Çarşaf
+ŞAPLAK:Popo,Vurmak,El,Tokat,Ses
+EMZİK MORLUĞU:Boyun,Emmek,İz,Fular,Kapatmak
+SEKS KASEDİ:Video,Sızmak,Ünlü,Kamera,Skandal
+KLİTORİS:Kadın,Zevk,Nokta,Bulmak,Parmak
+KALÇA:Popo,Arka,Tokat,Squat,Büyük
+SİLİKON:Göğüs,Estetik,Ameliyat,Büyük,Dudak
+SÜTYEN:Göğüs,Kopça,Açmak,İç çamaşırı,Kadın
+BOXER:Don,Erkek,İç çamaşırı,Giymek,Bol
+FETİŞ:Ayak,Takıntı,Fantezi,Zevk,Garip
+ROL YAPMA:Fantezi,Hemşire,Kostüm,Yatak,Oyun
+HEMŞİRE KOSTÜMÜ:Fantezi,Giymek,Beyaz,Rol,Seksi
+JARTİYER:Çorap,Dantel,Bacak,İç çamaşırı,Gelin
+DİREK DANSI:Striptiz,Pole,Dönmek,Kulüp,Kadın
+LAP DANCE:Kucak,Dans,Striptiz,Oturmak,Para
+AYNA KARŞISINDA:Bakmak,Sevişmek,Yansıma,İzlemek,Yatak
+SAATLİK OTEL:Oda,Kaçamak,Kimlik,Çift,Gizli
+YATAK KIRMAK:Gıcırtı,Sevişmek,Sert,Baza,Ses
+DUŞTA SEVİŞMEK:Su,Banyo,Kaymak,Ayakta,Islak
+SABAH SEKSİ:Uyanmak,Yatak,İlişki,Nefes,Erken
+AYRILIK SEKSİ:Son kez,Eski sevgili,Barışmak,Yatak,Veda
+FRANSIZ ÖPÜCÜĞÜ:Dil,Dudak,Öpmek,Ağız,Paris
+YALAMAK:Dil,Ağız,Dondurma,Islak,Emmek
+İNLEMEK:Ses,Ah,Sevişmek,Zevk,Komşu
+DOĞUM KONTROL HAPI:Korunmak,Kadın,Hamile,Yutmak,Regl
+ERTESİ GÜN HAPI:Eczane,Hamile,Korunmak,Acil,Sabah
+HAMİLELİK TESTİ:Çift çizgi,İşemek,Bebek,Eczane,Korku
+SÜNNET:Pipi,Kesmek,Erkek,Düğün,Çocukluk
+KELLİK KOMPLEKSİ:Saç,Dökülmek,Ektirmek,Erkek,Güneş
+BOY KOMPLEKSİ:Santim,Kısa,Uzun,Penis,Yalan
+SANTİM:Ölçmek,Boy,Cetvel,Uzun,Küçük
+PORNO YILDIZI:Film,Oyuncu,Yetişkin,Video,Ünlü
+ONLYFANS:Abone,Çıplak,Para,Fotoğraf,İçerik
+AZDIRICI:Hap,Damla,İstek,Macun,Yiyecek
+MESİR MACUNU:Manisa,Güç,Baharat,Saçmak,Azdırmak
+GECELİK:Yatak,Giymek,Saten,Seksi,Uyku
+ÇIPLAK UYUMAK:Pijama,Yatak,Giymemek,Rahat,Yorgan
+KIÇ ÇATALI:Pantolon,Popo,Görünmek,Eğilmek,Tesisatçı
+GEĞİRMEK:Gaz,Ağız,Kola,Ses,Ayıp
+BASUR:Popo,Oturmak,Acı,Tuvalet,Hemoroit
+KABIZ:Tuvalet,Sıçamamak,Ikınmak,Karın,Kayısı
+SİDİK YARIŞI:İşemek,İnat,Rekabet,Çiş,Uzak
+#Teknoloji
+LAPTOP:Bilgisayar,Taşınabilir,Ekran,Klavye,Şarj
+TABLET:Ekran,Dokunmak,iPad,Büyük,Çizim
+YAZICI:Kağıt,Çıktı,Mürekkep,Basmak,Kartuş
+VİRÜS:Bulaşmak,Antivirüs,Zararlı,Dosya,Silmek
+GÜNCELLEME:Yeni,Sürüm,Yüklemek,Telefon,Beklemek
+BULUT DEPOLAMA:Dosya,Drive,Yedek,İnternet,Kaydetmek
+EKRAN KARTI:Oyun,Nvidia,Bilgisayar,Pahalı,FPS
+USB BELLEK:Flash,Takmak,Dosya,Taşımak,Küçük
+AKILLI SAAT:Kol,Adım,Nabız,Bildirim,Bilek
+ROBOT SÜPÜRGE:Temizlik,Yuvarlak,Kendi,Şarj,Toz
+E-POSTA:Mail,Göndermek,Gmail,Adres,Mesaj
+PODCAST:Dinlemek,Yayın,Konuşma,Bölüm,Mikrofon
+YAYINCI:Twitch,Canlı,Chat,Bağış,Kamera
+EMOJİ:Surat,Mesaj,Gülmek,Sembol,Sarı
+UÇAK MODU:Telefon,Kapatmak,Sinyal,İnternet,Simge
+HOPARLÖR:Ses,Müzik,Yüksek,Bluetooth,Dinlemek
+KRİPTO PARA:Bitcoin,Borsa,Coin,Yatırım,Dijital
+3D YAZICI:Baskı,Model,Plastik,Katman,Üretmek
+TOUCHPAD:Laptop,Fare,Parmak,Dokunmak,İmleç
+PARMAK İZİ:Okutmak,Kilit,El,Kimlik,Açmak
+ELEKTRİKLİ ARABA:Tesla,Togg,Şarj,Benzin,Sessiz
+OYUN KONSOLU:PlayStation,Xbox,Kol,Televizyon,Nintendo
+#Coğrafya-Tarih
+ANKARA:Başkent,Anıtkabir,Keçi,Gri,Melih
+KARADENİZ:Hamsi,Fındık,Yağmur,Yayla,Trabzon
+AĞRI DAĞI:Yüksek,Doğu,Nuh,Kar,Volkan
+VAN GÖLÜ:Kedi,Canavar,Doğu,Büyük,Kahvaltı
+NİL:Nehir,Mısır,Uzun,Timsah,Afrika
+PARİS:Fransa,Eyfel,Aşk,Moda,Louvre
+LONDRA:İngiltere,Big Ben,Yağmur,Kraliçe,Otobüs
+NEW YORK:Amerika,Özgürlük Heykeli,Gökdelen,Times,Elma
+VENEDİK:İtalya,Gondol,Kanal,Su,Maske
+EVEREST:Dağ,Yüksek,Himalaya,Tırmanmak,Zirve
+LOZAN:Antlaşma,İsviçre,İsmet İnönü,1923,Barış
+KURTULUŞ SAVAŞI:Atatürk,Cephe,Düşman,Bağımsızlık,1919
+SPARTA:Yunan,Savaşçı,300,Leonidas,Kalkan
+VİKİNG:Gemi,Kuzey,Boynuz,Balta,Ragnar
+BERLİN DUVARI:Almanya,Yıkılmak,Doğu,Batı,1989
+SÜMERLER:Yazı,Mezopotamya,Tekerlek,Tablet,İlk
+AYASOFYA:İstanbul,Kubbe,Cami,Müze,Bizans
+ANTALYA:Turist,Deniz,Sıcak,Portakal,Otel
+GOBEKLİTEPE:Urfa,En eski,Tapınak,Taş,Kazı
+HİTİTLER:Anadolu,Hattuşa,Aslan,Antlaşma,Çorum
+#Hayvan-Doğa
+ASLAN:Kral,Yele,Kükremek,Orman,Kedi
+FİL:Hortum,Büyük,Kulak,Fildişi,Hafıza
+YILAN:Sürünmek,Zehir,Tıslamak,Deri,Sokmak
+EŞEK:Anırmak,İnat,Semer,At,Sıpa
+HOROZ:Ötmek,Sabah,Tavuk,İbik,Denizli
+ARI:Bal,Sokmak,Kovan,Vızıltı,Çiçek
+ÖRÜMCEK:Ağ,Sekiz,Korkmak,Zehir,Böcek
+YUNUS:Deniz,Zeki,Balık,Zıplamak,Gösteri
+AYI:Kış uykusu,Bal,Orman,Pençe,Kutup
+TİLKİ:Kurnaz,Kuyruk,Turuncu,Kümes,Kürk
+KURBAĞA:Vraklamak,Zıplamak,Göl,Prens,Yeşil
+KARTAL:Kuş,Beşiktaş,Pençe,Yüksek,Avcı
+KELEBEK:Kanat,Tırtıl,Renkli,Koza,Ömür
+SİNCAP:Fındık,Ağaç,Kuyruk,Kemirmek,Palamut
+PANDA:Çin,Bambu,Siyah beyaz,Ayı,Tembel
+YANARDAĞ:Lav,Patlamak,Kül,Dağ,Magma
+FIRTINA:Rüzgar,Şimşek,Yağmur,Trabzon,Dalga
+MAĞARA:Karanlık,Yarasa,Sarkıt,Taş,İlk insan
+ÇINAR:Ağaç,Yaşlı,Gölge,Yaprak,Büyük
+GÜL:Çiçek,Diken,Kırmızı,Sevgili,Isparta
+#Meslek
+POLİS:Karakol,Hırsız,Ekip,Kelepçe,Mavi
+HEMŞİRE:Hastane,İğne,Doktor,Serum,Beyaz
+FIRINCI:Ekmek,Hamur,Sabah,Un,Pişirmek
+MARANGOZ:Tahta,Testere,Mobilya,Çivi,Ağaç
+FOTOĞRAFÇI:Kamera,Çekmek,Düğün,Poz,Stüdyo
+VETERİNER:Hayvan,Aşı,Kedi,Köpek,Doktor
+EMLAKÇI:Ev,Kiralık,Satılık,Komisyon,Daire
+MÜHENDİS:Proje,Matematik,Makine,İnşaat,Üniversite
+MADENCİ:Kömür,Yeraltı,Kask,Kazmak,Zonguldak
+BALIKÇI:Olta,Deniz,Ağ,Tekne,Tutmak
+HOSTES:Uçak,İkram,Kemer,Yolcu,Kabin
+ÇÖPÇÜ:Temizlik,Sokak,Süpürge,Kamyon,Belediye
+HAKİM:Mahkeme,Karar,Tokmak,Adalet,Dava
+PSİKOLOG:Terapi,Dertleşmek,Seans,Ruh,Koltuk
+BOYACI:Fırça,Duvar,Renk,Badana,Rulo
+KAYNAKÇI:Metal,Maske,Kıvılcım,Demir,Birleştirmek
+#Ünlüler
+TARKAN:Şarkıcı,Megastar,Kuzu kuzu,Şımarık,Pop
+CEM YILMAZ:Komedyen,Stand up,GORA,Film,Güldürmek
+KEMAL SUNAL:Şaban,Komedi,Gülüş,Yeşilçam,Film
+BARIŞ MANÇO:Uzun saç,Yüzük,Çocuk,Rock,7den 77ye
+SEZEN AKSU:Şarkıcı,Minik serçe,Söz,Pop,İzmir
+AJDA PEKKAN:Süperstar,Şarkı,Genç,Estetik,Sarışın
+ACUN ILICALI:Survivor,TV8,Yapımcı,MasterChef,Ada
+KIVANÇ TATLITUĞ:Oyuncu,Yakışıklı,Behlül,Sarışın,Dizi
+ŞAHAN GÖKBAKAR:Recep İvedik,Komedi,Togan,Film,Göbek
+MÜSLÜM GÜRSES:Arabesk,Baba,Jilet,Şarkıcı,Film
+İBRAHİM TATLISES:İmparator,Urfa,Türkü,Bıyık,İbo
+ORHAN GENCEBAY:Arabesk,Baba,Saz,Batsın,Şarkı
+ADİLE NAŞİT:Hafize Ana,Gülüş,Yeşilçam,Masal,Hababam
+TÜRKAN ŞORAY:Sultan,Yeşilçam,Göz,Oyuncu,Selvi
+HADİSE:Şarkıcı,Belçika,O Ses,Jüri,Dans
+DANLA BİLİC:YouTube,Makyaj,Fenomen,Video,Komik
+ENES BATUR:YouTuber,Video,Abone,Minecraft,NDNG
+REYNMEN:YouTuber,Şarkı,Derdim Olsun,Yusuf,Fenomen
+EZHEL:Rap,Ankara,Şarkı,Geceler,Saç
+CEZA:Rap,Hızlı,Holocaust,Üsküdar,Sagopa
+NUSRET:Et,Tuz,Salt Bae,Restoran,Gözlük
+AZİZ SANCAR:Nobel,Kimya,Bilim,DNA,Mardin
+MICHAEL JACKSON:Pop,Kral,Moonwalk,Dans,Beyaz eldiven
+EINSTEIN:Fizik,İzafiyet,Saç,Dil,Zeki
+ELON MUSK:Tesla,Roket,Twitter,Zengin,Mars
+BRAD PITT:Oyuncu,Amerika,Yakışıklı,Angelina,Film
+LEONARDO DICAPRIO:Titanic,Oscar,Oyuncu,Jack,Film
+JOHNNY DEPP:Korsan,Jack Sparrow,Oyuncu,Makas,Amber
+SHAKIRA:Kalça,Dans,Kolombiya,Waka waka,Pique
+TAYLOR SWIFT:Şarkıcı,Amerika,Konser,Eras,Sarışın
+EMINEM:Rap,Hızlı,Sarı saç,Amerika,8 Mile
+RIHANNA:Umbrella,Şarkıcı,Barbados,Fenty,Diamonds
+THE ROCK:Dwayne,Kas,Kel,Güreş,Kaş
+JACKIE CHAN:Dövüş,Çin,Kung fu,Dublör,Komedi
+MR BEAST:YouTube,Para,Dağıtmak,Challenge,Abone
+CHARLIE CHAPLIN:Sessiz film,Bıyık,Baston,Şapka,Komedi
+MARILYN MONROE:Sarışın,Elbise,Oyuncu,Ben,Uçuşmak
+NAİM SÜLEYMANOĞLU:Halter,Cep Herkülü,Olimpiyat,Bulgaristan,Altın
+#Teknoloji
+KAMERA:Fotoğraf,Video,Çekmek,Lens,Kayıt
+FARE:İmleç,Tıklamak,Bilgisayar,Kablo,Peynir
+MONİTÖR:Ekran,Bilgisayar,Görüntü,Hz,Bakmak
+SUNUCU ÇÖKMESİ:Server,Site,Girememek,Oyun,Hata
+ENGELLEMEK:Sosyal medya,Numara,Kişi,Mesaj,Kaldırmak
+BİLDİRİM:Telefon,Ses,Mesaj,Uyarı,Ekran
+FİLTRE:Fotoğraf,Güzel,Efekt,Instagram,Yüz
+VPN:Yasak,Site,Girmek,IP,Ülke
+DISCORD:Ses,Sunucu,Oyun,Arkadaş,Yayın
+TELEVİZYON:Kanal,Kumanda,İzlemek,Ekran,Dizi
+UYDU:Uzay,Yörünge,Sinyal,Çanak,Türksat
+ALGORİTMA:Keşfet,Kod,Sıra,Önermek,Matematik
+PİKSEL:Ekran,Nokta,Kalite,Çözünürlük,Kare
+#Coğrafya-Tarih
+İZMİR:Ege,Kordon,Boyoz,Saat Kulesi,Gavur
+GAZİANTEP:Baklava,Fıstık,Güneydoğu,Yemek,Zeugma
+ERZURUM:Soğuk,Cağ kebabı,Palandöken,Dadaş,Doğu
+KONYA:Mevlana,Etli ekmek,Semazen,Ova,Büyük
+BODRUM:Tatil,Muğla,Kale,Deniz,Beyaz ev
+KIBRIS:Ada,Lefkoşa,Yavru vatan,Kumar,Hellim
+BREZİLYA:Futbol,Samba,Rio,Karnaval,Amazon
+RUSYA:Büyük,Soğuk,Moskova,Putin,Votka
+AVUSTRALYA:Kanguru,Ada,Sidney,Kıta,Uzak
+HİNDİSTAN:İnek,Baharat,Tac Mahal,Bollywood,Kalabalık
+SİBİRYA:Soğuk,Rusya,Kurt,Kar,Sürgün
+BERMUDA:Üçgen,Kaybolmak,Gemi,Uçak,Okyanus
+DİNOZOR:Eski,T-Rex,Fosil,Meteor,Jurassic
+MUMYA:Mısır,Sargı,Firavun,Ölü,Piramit
+ŞÖVALYE:Zırh,At,Kılıç,Kale,Orta Çağ
+İPEK YOLU:Ticaret,Çin,Kervan,Kumaş,Asya
+#Hayvan-Doğa
+KEÇİ:Süt,İnat,Sakal,Melemek,Dağ
+İNEK:Süt,Möö,Çiftlik,Ot,Çalışkan
+TAVŞAN:Havuç,Kulak,Zıplamak,Kaplumbağa,Beyaz
+KURT:Ulumak,Sürü,Ay,Köpek,Bozkurt
+KAPLAN:Çizgili,Kedi,Turuncu,Vahşi,Bengal
+GORİL:Maymun,Büyük,Göğüs,Güçlü,King Kong
+BALİNA:Deniz,Büyük,Mavi,Memeli,Fıskiye
+DENİZANASI:Yakmak,Şeffaf,Deniz,Jöle,Medüz
+SALYANGOZ:Yavaş,Kabuk,İz,Sümük,Yağmur
+HAMAM BÖCEĞİ:Terlik,Mutfak,İğrenç,Kahverengi,Ezmek
+LEYLEK:Göç,Bebek,Uzun bacak,Yuva,Baca
+TAVUS KUŞU:Kuyruk,Renkli,Açmak,Gösteriş,Tüy
+KANGAL:Sivas,Köpek,Çoban,Büyük,Kurt
+KAKTÜS:Diken,Çöl,Su,Saksı,Batmak
+PAPATYA:Seviyor,Beyaz,Çiçek,Sarı,Yaprak
+DOLU:Yağmur,Buz,Tane,Cam,Araba
+#Meslek
+BAKKAL:Dükkan,Veresiye,Ekmek,Mahalle,Market
+ÇAYCI:Ocak,Tepsi,Bardak,İş yeri,Demlik
+ŞARKICI:Ses,Konser,Albüm,Mikrofon,Sahne
+OYUNCU:Rol,Dizi,Film,Sahne,Set
+YAZAR:Kitap,Roman,Kalem,Hikaye,Yazmak
+RESSAM:Tablo,Fırça,Boya,Tuval,Çizmek
+ELEKTRİKÇİ:Kablo,Sigorta,Çarpılmak,Priz,Ampul
+OTO TAMİRCİSİ:Araba,Sanayi,Usta,Motor,Yağ
+ÇİLİNGİR:Anahtar,Kilit,Kapı,Açmak,Kalmak
+MÜEZZİN:Ezan,Cami,Minare,Ses,Namaz
+GÜVENLİK:Kapı,Kimlik,AVM,Bekçi,Arama
+BANKACI:Para,Kredi,Gişe,Hesap,Sıra
+DEDEKTİF:İpucu,Suç,Araştırmak,Büyüteç,Sherlock
+SİHİRBAZ:Şapka,Tavşan,Numara,Kart,Kaybetmek
+PALYAÇO:Kırmızı burun,Sirk,Gülmek,Balon,Makyaj
+DİYETİSYEN:Kilo,Diyet,Zayıflamak,Liste,Sağlıklı
+KASİYER:Market,Para,Poşet,Barkod,Fiş
+ŞEF GARSON:Restoran,Ekip,Masa,Servis,Yönetmek
+#Ünlüler
+HAKAN ŞÜKÜR:Golcü,Kral,Dünya Kupası,11 saniye,Galatasaray
+FATİH TERİM:İmparator,Hoca,Galatasaray,Milli takım,Adana
+NECATİ ŞAŞMAZ:Polat,Kurtlar Vadisi,Alemdar,Oyuncu,Mafya
+HALUK BİLGİNER:Oyuncu,Emmy,Şahsiyet,Tiyatro,Ezel
+BEREN SAAT:Oyuncu,Bihter,Aşk-ı Memnu,Fatmagül,Kenan
+ÇAĞATAY ULUSOY:Oyuncu,Medcezir,Yakışıklı,İçerde,Terzi
+HANDE ERÇEL:Oyuncu,Güzel,Sen Çal Kapımı,Model,Dizi
+SERDAR ORTAÇ:Şarkıcı,Pop,Poker,Karabiber,Yaz
+DEMET AKALIN:Şarkıcı,Pop,Atarlı,Afedersin,Sarışın
+MABEL MATİZ:Şarkıcı,Antidepresan,Gel,Diş hekimi,Pop
+SAGOPA KAJMER:Rap,Yunus,Ceza,Melankoli,Samsun
+NEYMAR:Brezilya,Futbol,Yatmak,PSG,Çalım
+MICHAEL JORDAN:Basketbol,NBA,Chicago,Ayakkabı,23
+KEANU REEVES:Matrix,John Wick,Oyuncu,Saç,Mütevazı
+ANGELINA JOLIE:Oyuncu,Dudak,Brad Pitt,Lara Croft,Güzel
+BILLIE EILISH:Şarkıcı,Genç,Bol kıyafet,Saç,Bad Guy
+JUSTIN BIEBER:Baby,Şarkıcı,Kanada,Selena,Genç
+NİKOLA TESLA:Elektrik,Mucit,Edison,Akım,Araba
+#Markalar
+APPLE:Elma,iPhone,Telefon,Pahalı,Mac
+SAMSUNG:Kore,Galaxy,Telefon,Televizyon,Android
+NIKE:Ayakkabı,Spor,Tik,Just do it,Adidas
+ADIDAS:Üç çizgi,Eşofman,Spor,Alman,Nike
+COCA COLA:İçecek,Kırmızı,Gazlı,Pepsi,Şişe
+PEPSİ:Kola,Mavi,Gazlı,İçecek,Messi
+MCDONALDS:Hamburger,Sarı,Palyaço,Big Mac,Patates
+BURGER KING:Whopper,Kral,Hamburger,Taç,Menü
+STARBUCKS:Kahve,Yeşil,Bardak,İsim,Pahalı
+MERCEDES:Araba,Yıldız,Alman,Benz,Lüks
+BMW:Araba,Mavi beyaz,Alman,Sinyal,Motor
+TOFAŞ:Şahin,Doğan,Araba,Bursa,Kartal
+TOGG:Yerli,Elektrikli,Araba,Gemlik,Türk
+FERRARI:Kırmızı,At,İtalyan,Hızlı,Araba
+ARÇELİK:Beyaz eşya,Çelik,Robot,Buzdolabı,Yerli
+VESTEL:Manisa,Televizyon,Yerli,Venus,Beyaz eşya
+BİM:Market,Ucuz,A101,Poşet,İndirim
+A101:Market,Bim,Aktüel,Ucuz,Mavi
+MİGROS:Market,Turuncu,Kart,Alışveriş,Sanal
+ŞOK:Market,Ucuz,Sarı,Bim,Şaşırmak
+ÜLKER:Bisküvi,Çikolata,Yıldız,Yerli,Gofret
+ETİ:Bisküvi,Eskişehir,Browni,Cin,Çikolata
+LC WAIKIKI:Giyim,Ucuz,Mavi,Mağaza,Maymun
+DEFACTO:Giyim,Mağaza,Ucuz,LCW,Tişört
+ZARA:İspanyol,Giyim,Mağaza,Kadın,Moda
+IKEA:Mobilya,İsveç,Kurmak,Köfte,Mavi sarı
+LEGO:Parça,Yapmak,Oyuncak,Basmak,Blok
+NUTELLA:Fındık,Kavanoz,Sürmek,Çikolata,Kaşık
+RED BULL:Enerji,Kanat,Boğa,İçecek,Kafein
+NOKIA:3310,Sağlam,Yılan,Eski,Telefon
+SONY:PlayStation,Japon,Televizyon,Kamera,Kulaklık
+MICROSOFT:Windows,Bill Gates,Office,Xbox,Bilgisayar
+GOOGLE:Aramak,Chrome,İnternet,Sormak,Renkli
+AMAZON PRIME:Kargo,Abonelik,Dizi,Sipariş,Jeff
+TRENDYOL:Turuncu,Sipariş,Kargo,İnternet,Alışveriş
+YEMEKSEPETİ:Sipariş,Kurye,Online,Acıkmak,Pembe
+GETİR:Mor,Kurye,Dakika,Sipariş,Motor
+SAHİBİNDEN:İlan,Satılık,Araba,Sarı,Ev
+TÜRK HAVA YOLLARI:Uçak,Kırmızı,Bilet,Pilot,THY
+ROLEX:Saat,Pahalı,İsviçre,Taç,Zengin
+GUCCI:İtalyan,Çanta,Pahalı,Moda,Kemer
+CROCS:Terlik,Delik,Rahat,Plastik,Çirkin
+#Süper kahramanlar
+BATMAN:Yarasa,Gotham,Joker,Siyah,Bruce
+SUPERMAN:Uçmak,Pelerin,Kripton,Clark,S
+WONDER WOMAN:Kadın,Kement,Amazon,Diana,DC
+FLASH:Hızlı,Koşmak,Kırmızı,Şimşek,Barry
+AQUAMAN:Deniz,Balık,Atlantis,Zıpkın,Momoa
+HULK:Yeşil,Sinirlenmek,Dev,Bruce,Güçlü
+KAPTAN AMERİKA:Kalkan,Steve,Yıldız,Buz,Marvel
+BLACK WIDOW:Kadın,Dul,Ajan,Natasha,Kızıl
+HAWKEYE:Ok,Yay,Nişan,Clint,Avengers
+DOCTOR STRANGE:Büyü,Doktor,Pelerin,Zaman,Portal
+BLACK PANTHER:Wakanda,Siyah,Kedi,Kral,Afrika
+DEADPOOL:Kırmızı,Espri,Ölümsüz,Ryan,Maske
+WOLVERINE:Pençe,Logan,X-Men,Hugh,İyileşmek
+PROFESÖR X:Kel,Tekerlekli sandalye,Zihin,X-Men,Okul
+MAGNETO:Metal,Mıknatıs,Kask,X-Men,Kötü
+THANOS:Parmak,Taş,Mor,Eldiven,Yarısı
+LOKİ:Thor,Kardeş,Hile,Boynuz,Kötü
+VENOM:Siyah,Dil,Simbiyot,Örümcek,Yapışmak
+GREEN LANTERN:Yeşil,Yüzük,Fener,DC,Güç
+ANT-MAN:Karınca,Küçülmek,Büyümek,Marvel,Kask
+GROOT:Ağaç,Galaksi,Rakun,Ben,Koruyucu
+ROCKET:Rakun,Galaksi,Silah,Groot,Hayvan
+VISION:Android,Kırmızı,Wanda,Taş,Jarvis
+SCARLET WITCH:Wanda,Büyü,Kırmızı,İkiz,Cadı
+KEDİ KADIN:Batman,Kırbaç,Hırsız,Siyah,Selina
+HARLEY QUINN:Joker,Sevgili,Sopa,Deli,Margot
+ROBIN:Batman,Yardımcı,Genç,Nightwing,Kuş
+SHAZAM:Çocuk,Şimşek,Büyümek,Bağırmak,DC
+CYBORG:Yarı robot,Makine,Metal,Titans,DC
+DAREDEVIL:Kör,Avukat,Kırmızı,Boynuz,Gece
+PUNISHER:Kurukafa,İntikam,Silah,Frank,Asker
+SILVER SURFER:Gümüş,Sörf,Uzay,Tahta,Parlak
+FANTASTİK DÖRTLÜ:Aile,Marvel,Esnemek,Taş,Ateş
+AVENGERS:Ekip,Marvel,Yenilmez,Toplanmak,Film
+KRİPTONİT:Yeşil,Taş,Superman,Zayıflık,Kripton
+ALFRED:Uşak,Batman,Yaşlı,İngiliz,Wayne
+STAN LEE:Marvel,Yaratıcı,Cameo,Yaşlı,Çizgi roman
+İNANILMAZ AİLE:Animasyon,Pixar,Elastik,Kırmızı,Süper
+#İnternet geyikleri
+CRINGE:Utanmak,Rezil,İzlemek,Kötü,Tuhaf
+NPC:Oyun,Robot,Tekrar,Karakter,Boş
+SIGMA:Erkek,Yalnız,Alfa,Güçlü,Edit
+CAPS:Resim,Yazı,Komik,Paylaşmak,İnternet
+TROLL:Kandırmak,Dalga,Sinirlendirmek,Yorum,İnternet
+FENOMEN:Takipçi,Ünlü,Instagram,Influencer,Reklam
+LİNÇ:Yorum,Herkes,Saldırmak,Twitter,Özür
+STALK:Takip,Profil,Gizli,Eski sevgili,Bakmak
+GHOSTLAMAK:Cevap,Yazmamak,Kaybolmak,Mesaj,Hayalet
+CRUSH:Hoşlanmak,Gizli,Aşk,Bakmak,Platonik
+TAG:Etiket,Yorum,Arkadaş,Fotoğraf,Bahsetmek
+CANLI YAYIN:Twitch,Kamera,Chat,Açmak,Bağış
+CLICKBAIT:Başlık,Tıklamak,Kandırmak,Video,Şok
+UNBOXING:Kutu,Açmak,Ürün,Video,Yeni
+PRANK:Şaka,Kamera,Kandırmak,Video,Gizli
+SPOILER:Dizi,Söylemek,Final,Film,Öğrenmek
+AFK:Klavye,Uzak,Oyun,Gitmek,Beklemek
+NOOB:Acemi,Oyun,Yeni,Kötü,Pro
+RAGE QUIT:Sinir,Oyun,Çıkmak,Kapatmak,Kaybetmek
+GG:Oyun,Bitti,İyi,Yazmak,Maç
+BOT:Yapay,Sahte,Hesap,Oyun,Otomatik
+TREND:Akım,Popüler,Twitter,Keşfet,Moda
+CHALLENGE:Meydan okuma,Video,Akım,Yapmak,Deneme
+MUKBANG:Yemek,Kamera,Video,Ses,Kore
+ASMR:Ses,Fısıltı,Mikrofon,Rahatlamak,Uyku
+REACTION:Tepki,Video,İzlemek,Yayıncı,Yorum
+STORY:Hikaye,Instagram,24 saat,Paylaşmak,Fotoğraf
+DM:Mesaj,Özel,Instagram,Yazmak,Kutu
+SHIP:İkili,Yakıştırmak,Çift,Sevgili,Gemi
+FAKE HESAP:Sahte,Profil,Stalk,Gizli,Yan
+CAPSLOCK:Büyük harf,Bağırmak,Klavye,Tuş,Açık
+KAPAK OLSUN:Laf,Cevap,Eski,Söz,Susturmak
+AMK BOTU:Küfür,Oyun,Takım,Kötü,Sövmek
+PAY TO WIN:Para,Oyun,Kazanmak,Satın almak,Güçlü
+RICKROLL:Şarkı,Link,Kandırmak,Never gonna,Dans
+EDİT:Video,Müzik,Kesmek,TikTok,Montaj
+BOOMER:Yaşlı,Nesil,Eski kafa,Baba,Teknoloji
+Z KUŞAĞI:Genç,Nesil,TikTok,Telefon,2000
+KEDİ VİDEOSU:Komik,Miyav,İzlemek,İnternet,Hayvan
+#Markalar
+PUMA:Kedi,Spor,Ayakkabı,Alman,Zıplamak
+CONVERSE:Yıldız,Ayakkabı,Bez,Bilekli,All Star
+VANS:Kaykay,Ayakkabı,Siyah,Çizgi,Spor
+LACOSTE:Timsah,Tişört,Polo,Yaka,Fransız
+MAVİ:Kot,Jean,Kıvanç,Renk,Giyim
+PİZZA HUT:Pizza,Kırmızı,Çatı,Dilim,Sipariş
+KFC:Tavuk,Kova,Amca,Kızarmış,Albay
+FANTA:Portakal,Sarı,Gazoz,İçecek,Coca Cola
+ULUDAĞ GAZOZ:Bursa,Efsane,İçecek,Şişe,Dağ
+SELPAK:Mendil,Kağıt,Burun,Peçete,Fil
+ORKİD:Ped,Kadın,Regl,Kanat,Eczane
+DOMESTOS:Çamaşır suyu,Tuvalet,Mikrop,Temizlik,Kırmızı
+FAIRY:Bulaşık,Deterjan,Yağ,Sıvı,Köpük
+TURKCELL:Sarı,Hat,Operatör,Emocan,Çekmek
+VODAFONE:Kırmızı,Hat,Operatör,İngiliz,Fatura
+XIAOMI:Çin,Telefon,Ucuz,Mi,Süpürge
+TESLA:Elon,Elektrikli,Araba,Otopilot,Şarj
+LAMBORGHINI:Boğa,İtalyan,Hızlı,Kapı,Pahalı
+RENAULT:Fransız,Clio,Megane,Araba,Toros
+#Süper kahramanlar
+IRON FIST:Yumruk,Dövüş,Marvel,Parlamak,Kung fu
+LUKE CAGE:Kurşun geçirmez,Deri,Güçlü,Harlem,Netflix
+STAR LORD:Galaksi,Peter Quill,Müzik,Kaset,Chris Pratt
+GAMORA:Yeşil,Thanos,Kız,Galaksi,Kılıç
+DRAX:Kaslı,Galaksi,Dövme,Şaka,Bıçak
+NEBULA:Mavi,Robot,Gamora,Thanos,Kardeş
+WINTER SOLDIER:Bucky,Metal kol,Buz,Asker,Kaptan
+FALCON:Kanat,Uçmak,Sam,Kuş,Kaptan
+WAR MACHINE:Zırh,Rhodey,Silah,Iron Man,Asker
+NICK FURY:Göz,Korsan,Avengers,Ajan,Siyah
+PEPPER POTTS:Tony,Sevgili,Asistan,Kızıl,Şirket
+ULTRON:Robot,Yapay zeka,Kötü,Avengers,Metal
+RED SKULL:Kırmızı,Kafatası,Kaptan,Nazi,Taş
+GREEN GOBLIN:Yeşil,Örümcek,Maske,Planör,Norman
+DOCTOR OCTOPUS:Kol,Ahtapot,Metal,Örümcek,Gözlük
+MYSTIQUE:Mavi,Şekil,Değiştirmek,X-Men,Kadın
+STORM:Fırtına,Beyaz saç,Hava,X-Men,Şimşek
+CYCLOPS:Göz,Lazer,Gözlük,X-Men,Kırmızı
+BANE:Maske,Batman,Kaslı,Zehir,Bel
+PENGUEN ADAM:Şemsiye,Batman,Gotham,Kısa,Kuş
+RIDDLER:Bilmece,Soru işareti,Batman,Yeşil,Zeki
+#İnternet geyikleri
+FLEX:Gösteriş,Hava atmak,Para,Göstermek,Kas
+RANDOM:Rastgele,Alakasız,Tanımadık,Yazmak,Harf
+KEKO:Mahalle,Tavır,Racon,Ergen,Tesbih
+APAÇİ:Saç,Dans,Jöle,Müzik,Ergen
+KEZBAN:Kız,Trip,Naz,Sosyal medya,Lakap
+DAYI:Amca,Yaşlı,Racon,Yorum,Bıyık
+AKIŞ:Feed,Kaydırmak,Gönderi,Sayfa,Twitter
+FYP:Keşfet,TikTok,Sana özel,Video,Algoritma
+VLOG:Günlük,Video,Kamera,YouTube,Gezmek
+SHORTS:Kısa,Video,YouTube,Dikey,Kaydırmak
+STICKER:Çıkartma,WhatsApp,Resim,Göndermek,Komik
+SESLİ MESAJ:Mikrofon,Dinlemek,Uzun,WhatsApp,Kayıt
+GÖRÜLDÜ:Mavi tik,Cevap,Mesaj,Okumak,Atmamak
+GRUPTAN ÇIKMAK:WhatsApp,Ayrılmak,Küsmek,Admin,Atmak
+ADMİN:Yönetici,Grup,Atmak,Yetki,Sunucu
+BAN:Yasaklamak,Atmak,Hesap,Hile,Sunucu
+HİLECİ:Oyun,Cheat,Ban,Aimbot,Haksız
+TOXIC:Zehirli,Küfür,Oyun,Kötü,Davranış
+GAMER:Oyuncu,Bilgisayar,Koltuk,Kulaklık,Gece
+TAKİPTEN ÇIKMAK:Instagram,Silmek,Küsmek,Unfollow,Sayı`;
+let CAT='Günlük yaşam';
+const DECK=RAW.split('\n').flatMap(l=>{if(l[0]=='#'){CAT=l.slice(1);return[]}const[w,t]=l.split(':');return[{w,c:CAT,t:t.split(',')}]});
+DECK.splice(0,DECK.length,...new Map(DECK.map(x=>[x.w,x])).values());
+const YASAK={'Günlük yaşam':'Günlük','Oyun':'Oyun','Anime':'Anime','Dizi-Film':'Dizi / Film','Spor':'Spor','Yemek':'Yemek','Teknoloji':'Teknoloji','Coğrafya-Tarih':'Coğrafya / Tarih','Hayvan-Doğa':'Hayvan / Doğa','Meslek':'Meslek','+18':'+18','Ünlüler':'Ünlü','Markalar':'Marka','Süper kahramanlar':'Süper kahraman','İnternet geyikleri':'İnternet'};
+DECK.forEach(x=>{const k=YASAK[x.c]||x.c,low=a=>a.toLocaleLowerCase('tr');if(!x.t.some(a=>low(a)==low(k)))x.t.push(k)});
+const CATS=[...new Set(DECK.map(x=>x.c))],pick=new Set(CATS.filter(c=>c!='+18'));
+
+const $=id=>document.getElementById(id),app=$('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PRE='tabuoyunu-k7q2/',URL_='wss://broker.emqx.io:8084/mqtt';
+let net,host=false,code_,wait,me='h',S,deck=[],V,end=0;
+function show(h){app.innerHTML=h}
+function on(id,f){const e=$(id);if(e)e.onclick=f}
+function home(msg=''){show(`<h1>TABU</h1><p>${msg||'Arkadaşlarınla uzaktan oyna.'}</p><div class="box"><input id="nm" maxlength="14" placeholder="Adın"><input id="cd" maxlength="4" placeholder="Oda kodu" value="${esc(location.hash.slice(1))}" autocapitalize="characters"></div><p>Açık odalar (adını yazıp dokun)</p><div id="rooms" class="box">Aranıyor…</div><button id="join">Odaya katıl</button><button id="make" class="alt">Yeni oda kur</button>`);
+rooms();on('make',()=>nm()&&create(nm()));on('join',()=>{const c=$('cd').value.trim().toUpperCase();if(nm()&&c)join(nm(),c)})}
+const nm=()=>$('nm').value.trim()||($('nm').focus(),'');
+let lob;
+function rooms(){const list={};if(lob)lob.end(true);lob=mqtt.connect(URL_);
+const paint=()=>{const el=$('rooms');if(!el)return;const a=Object.entries(list).filter(([c,r])=>Math.abs(Date.now()-r.t)<6e5);
+el.innerHTML=a.map(([c,r])=>`<button data-r="${esc(c)}">${esc(r.name)} (${+r.count} kişi)</button>`).join('')||'Şu an açık oda yok.';
+el.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const n=nm();if(n)join(n,b.dataset.r)})};
+lob.on('connect',()=>{lob.subscribe(PRE+'rooms/+');setTimeout(paint,1500)});
+lob.on('message',(t,b)=>{const c=t.split('/').pop(),r=read(b);r?list[c]=r:delete list[c];paint()})}
+setInterval(()=>{if(!host&&net&&V)net.publish(PRE+code_+'/h',JSON.stringify({from:me,a:'ping',c:Date.now()}))},3000);
+function beat(){if(host&&net&&S)net.publish(PRE+'rooms/'+S.code,JSON.stringify({name:S.p.h.name+' odası',count:Object.keys(S.p).length,t:Date.now()}),{retain:true})}
+setInterval(beat,20000);
+function reset(msg){if(net&&host)net.publish(PRE+'rooms/'+code_,'',{retain:true});clearTimeout(wait);if(net){if(!host)net.publish(PRE+code_+'/h',JSON.stringify({from:me,a:'bye'}));net.end()}net=null;S=V=null;home(msg)}
+const rid=()=>Math.random().toString(36).slice(2,10);
+const read=b=>{try{return JSON.parse(b)}catch(e){return null}};
+function create(name){const code=Array.from({length:4},()=>'ABCDEFGHJKLMNPRSTUVYZ23456789'[Math.random()*29|0]).join('');
+show('<p>Oda kuruluyor…</p>');host=true;me='h';
+S={code,phase:'lobby',p:{h:{name,team:0}},tn:['Kırmızılar','Maviler'],score:[0,0],turns:[0,0],team:0,round:1,dur:60,pas:3,max:4,n:0,log:[]};
+code_=code;lob&&lob.end(true);net=mqtt.connect(URL_,{will:{topic:PRE+'rooms/'+code,payload:'',retain:true}});
+wait=setTimeout(()=>reset('Sunucuya ulaşılamadı. İnterneti kontrol edip tekrar dene.'),15000);
+net.on('connect',()=>net.subscribe(PRE+code+'/h',()=>{clearTimeout(wait);push()}));
+net.on('message',(_,b)=>{const m=read(b);if(!m||!m.from||m.from=='h')return;const id=String(m.from);
+if(m.a=='ping'){if(S.p[id])net.publish(PRE+code+'/p/'+id,JSON.stringify({pong:m.c,h:Date.now()}))}
+else if(m.a=='hello'){if(!S.p[id]){const t=[0,1].map(i=>members(i).length);S.p[id]={name:String(m.name).slice(0,14),team:t[0]>t[1]?1:0}}push()}
+else if(m.a=='bye'){delete S.p[id];push()}
+else if(S.p[id])act(id,m)})}
+function join(name,code){show('<p>Odaya bağlanılıyor…</p><button id="x" class="alt">Vazgeç</button>');on('x',()=>reset());host=false;code_=code;lob&&lob.end(true);me=rid();let got=false,again;
+net=mqtt.connect(URL_,{will:{topic:PRE+code+'/h',payload:JSON.stringify({from:me,a:'bye'})}});
+const hello=()=>net&&net.publish(PRE+code+'/h',JSON.stringify({from:me,a:'hello',name}));
+wait=setTimeout(()=>reset('Oda bulunamadı. Kodu kontrol et; oda sahibinin sayfası açık olmalı.'),15000);
+off=0;best=1e9;
+net.on('connect',()=>net.subscribe(PRE+code+'/p/'+me,()=>{hello();clearInterval(again);again=setInterval(()=>{got||!net?clearInterval(again):hello()},2000)}));
+net.on('message',(_,b)=>{const v=read(b);if(!v)return;
+if(v.pong){const now=Date.now(),rtt=now-v.pong;if(rtt<best){best=rtt;off=v.h-(v.pong+rtt/2);if(V&&V.phase=='turn')end=V.end-off}return}
+got=true;clearTimeout(wait);render(v)})}
+let off=0,best=1e9;
+function send(m){m.n=V.n;host?act('h',m):net.publish(PRE+code_+'/h',JSON.stringify({...m,from:me}))}
+let used=new Set();try{used=new Set(JSON.parse(localStorage.getItem('tabu-used'))||[])}catch(e){}
+const GOLD=`YAKAMOZ:Deniz,Ay,Işık,Gece,Parlamak
+DEJAVU:Yaşamak,Daha önce,Sanki,An,Tanıdık
+NOSTALJİ:Eski,Geçmiş,Özlem,Anı,Çocukluk
+PARADOKS:Çelişki,Tavuk,Yumurta,Mantık,Zaman
+PLASEBO:İlaç,Sahte,Etki,Hasta,İnanmak
+ENFLASYON:Para,Zam,Pahalı,Fiyat,Ekonomi
+METAFOR:Benzetme,Mecaz,Edebiyat,Anlam,Söz
+EMPATİ:Anlamak,Yerine koymak,Duygu,Karşı,Hissetmek
+ÖNYARGI:Peşin,Düşünce,Tanımadan,Fikir,Einstein
+KARMA:Etmek,Bulmak,Hint,Evren,İyilik
+ALTRUİZM:Fedakarlık,Başkası,Yardım,Bencil,İyilik
+ERTELEMEK:Sonra,Yarın,İş,Tembel,Son dakika
+SİNERJİ:Enerji,Birlikte,Takım,Uyum,Güç
+İRONİ:Tersi,Alay,Dalga,Söylemek,Komik
+FOBİ:Korku,Örümcek,Yükseklik,Aşırı,Psikoloji
+MELANKOLİ:Hüzün,Üzgün,Depresif,Duygu,Yağmur
+ÜTOPYA:Hayal,Mükemmel,Dünya,Distopya,İdeal
+YERÇEKİMİ:Newton,Elma,Düşmek,Ay,Ağırlık
+FOTOSENTEZ:Bitki,Güneş,Oksijen,Yaprak,Besin
+EVRİM:Darwin,Maymun,Değişim,Tür,Milyon
+DEMOKRASİ:Seçim,Oy,Halk,Yönetim,Özgürlük
+BÜROKRASİ:Evrak,Devlet,İmza,Kurum,Sıra
+AMORTİSMAN:Değer,Eskime,Muhasebe,Gider,Araç
+OKSİMORON:Zıt,Çelişki,Sessiz,Çığlık,Kelime
+KAKAFONİ:Ses,Gürültü,Kulak,Karışık,Rahatsız
+SERENDİPİTİ:Tesadüf,Şans,Bulmak,Güzel,Ararken
+ARKETİP:Örnek,Model,İlk,Karakter,Jung
+MANİPÜLASYON:Yönlendirmek,Kandırmak,Etkilemek,Oyun,İnsan
+VİCDAN:İç ses,Rahat,Suçluluk,Azap,Merhamet
+TEVAZU:Alçakgönüllü,Gösteriş,Kibir,Mütevazı,Övünmek
+FERASET:Sezgi,Anlayış,Zeka,Görmek,Akıl
+MÜPHEM:Belirsiz,Net,Kapalı,Anlaşılmaz,Bulanık
+İSTİŞARE:Danışmak,Fikir,Konuşmak,Toplantı,Görüş
+KUARK:Atom,Parçacık,Küçük,Fizik,Proton
+ENTROPİ:Düzensizlik,Fizik,Isı,Kaos,Enerji
+HİPOTEZ:Varsayım,Bilim,Deney,Teori,Tahmin`.split('\n').map(l=>{const[w,t]=l.split(':');return{w,t:t.split(','),g:1}});
+const members=t=>Object.keys(S.p).filter(i=>S.p[i].team==t);
+function draw(){if(!deck.length){const pool=DECK.filter(x=>S.cats.includes(x.c));deck=pool.filter(x=>!used.has(x.w));if(!deck.length){pool.forEach(x=>used.delete(x.w));deck=pool}for(let i=deck.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}}let g=null;if(Math.random()<.04){const f=GOLD.filter(x=>!used.has(x.w));g=(f.length?f:GOLD)[Math.random()*(f.length||GOLD.length)|0]}S.card=g||deck.pop();S.n++;used.add(S.card.w);try{localStorage.setItem('tabu-used',JSON.stringify([...used]))}catch(e){}}
+function ready(){S.phase='ready';const m=members(S.team);S.nid=m[S.turns[S.team]%m.length]}
+function act(id,m){const p=S.p[id],boss=id=='h',narr=id==S.nid;
+if(m.a=='team'&&S.phase=='lobby')p.team=m.t?1:0;
+else if(m.a=='tname'&&S.phase=='lobby'){const n=String(m.v).trim().slice(0,18);if(n)S.tn[p.team]=n}
+else if(m.a=='mix'&&boss&&S.phase=='lobby'){const a=Object.values(S.p);for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}a.forEach((x,i)=>x.team=i%2)}
+else if(m.a=='start'&&boss&&S.phase=='lobby'&&members(0).length&&members(1).length&&m.cats?.length){deck=[];S.cats=m.cats;Object.assign(S,{dur:m.dur,pas:m.pas,max:m.max,score:[0,0],turns:[0,0],team:0,round:1});ready()}
+else if(m.a=='go'&&narr&&S.phase=='ready'){S.phase='turn';S.end=Date.now()+S.dur*1000;S.left=S.pas;S.log=[];draw()}
+else if(S.phase=='turn'&&m.n==S.n){const rival=p.team!=S.team;
+if(m.a=='ok'&&narr)mark(1,'Doğru');else if(m.a=='skip'&&narr&&S.left){S.left--;mark(0,'Pas')}else if(m.a=='tabu'&&(narr||rival)&&Date.now()-(S.tabuAt||0)>=1500){S.tabuAt=Date.now();mark(-1,'Tabu')}else return}
+else if(m.a=='next'&&boss&&S.phase=='sum')next();
+else if(m.a=='lobby'&&boss)S.phase='lobby';
+else return;
+push()}
+function mark(v,l){S.ev={id:S.n,v};if(v>0&&S.card.g){v=3;l='Altın +3'}S.log.push({w:S.card.w,v,l});S.score[S.team]+=v;draw()}
+function next(){if(!members(0).length||!members(1).length){S.phase='lobby';return}
+S.turns[S.team]++;if(S.team==0)S.team=1;else{S.team=0;if(S.round>=S.max){if(S.score[0]!=S.score[1]){S.phase='over';return}S.max++}S.round++}ready()}
+setInterval(()=>{if(host&&S&&S.phase=='turn'&&Date.now()>=S.end){S.phase='sum';push()}
+if(S&&host&&S.phase=='ready'&&!S.p[S.nid]){if(members(S.team).length)ready();else S.phase='lobby';push()}
+const t=$('t');if(t){const s=Math.max(0,Math.ceil((end-Date.now())/1000));t.textContent=s;t.classList.toggle('low',s<=10)}},250);
+function view(id){const t=S.p[id].team,see=S.phase=='turn'&&(id==S.nid||t!=S.team);
+return{ev:S.ev,tn:S.tn,code:S.code,phase:S.phase,players:Object.entries(S.p).map(([i,p])=>({...p,me:i==id})),t,team:S.team,narr:id==S.nid,who:S.p[S.nid]?.name||'?',score:S.score,round:S.round,max:S.max,card:see?S.card:null,left:S.left,n:S.n,ms:S.end-Date.now(),end:S.end,log:S.phase=='sum'?S.log:[]}}
+function push(){if(!net)return;beat();for(const i in S.p)if(i!='h')net.publish(PRE+S.code+'/p/'+i,JSON.stringify(view(i)));render(view('h'))}
+const scores=v=>`<div class="scores">${v.score.map((s,i)=>`<div class="score ${i==v.team?'on':''}">${esc(v.tn[i])}<b>${s}</b></div>`).join('')}</div>`;
+const sel=(id,l,a,c)=>`<label>${l}<select id="${id}">${a.map(x=>`<option ${x==c?'selected':''}>${x}</option>`).join('')}</select></label>`;
+let ac,heard,cool=0;
+function audio(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}return ac}
+addEventListener('pointerdown',audio);
+function tone(f,at,d,vol){const o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';o.frequency.value=f;g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.001,at+d);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+d)}
+function horn(){if(!audio())return;const t=ac.currentTime;[0,.22].forEach(x=>{tone(180,t+x,.2,.06);tone(227,t+x,.2,.05)})}
+function clap(){if(!audio())return;const t=ac.currentTime;[[880,0],[1318.5,.11]].forEach(([f,x])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.001,t+x);g.gain.linearRampToValueAtTime(.09,t+x+.01);g.gain.exponentialRampToValueAtTime(.001,t+x+.45);o.connect(g).connect(ac.destination);o.start(t+x);o.stop(t+x+.5)})}
+function whoosh(){if(!audio())return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(620,t);o.frequency.exponentialRampToValueAtTime(220,t+.22);g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.26)}
+function render(v){const keep=['dur','pas','max'].map(i=>$(i)?.value);const typing=document.activeElement?.id=='tn'?$('tn').value:null;V=v;if(v.ev&&v.ev.id!=heard){heard=v.ev.id;if(v.phase=='turn'||v.phase=='sum'){if(v.ev.v<0){horn();cool=Date.now()+1500}if(v.ev.v>0)clap();if(v.ev.v==0)whoosh()}}const exit='<button id="exit" class="alt">Odadan çık</button>';let h='';
+if(v.phase=='lobby'){h=`<h2>Oda: ${v.code}</h2><button id="copy" class="alt">Davet linkini kopyala</button><div class="scores">${[0,1].map(t=>`<div class="score ${v.t==t?'on':''}">${esc(v.tn[t])}${v.players.filter(p=>p.team==t).map(p=>`<div>${esc(p.name)}${p.me?' (sen)':''}</div>`).join('')}</div>`).join('')}</div><button id="sw" class="alt">Takım değiştir</button><label>Takım adın<input id="tn" maxlength="18" value="${esc(v.tn[v.t])}"></label>`;
+h+=host?`<button id="mix" class="alt">🔀 Takımları karıştır</button><div class="box">${sel('dur','Süre (saniye)',[30,60,90,120],keep[0]||60)}${sel('pas','Pas hakkı',[0,1,3,5],keep[1]||3)}${sel('max','Tur sayısı',[2,3,4,5,7],keep[2]||4)}</div><p>Kategoriler (seçili olanlar sarı)</p><div class="chips">${CATS.map(c=>`<button class="chip ${pick.has(c)?'':'alt'}" data-c="${c}" aria-pressed="${pick.has(c)}">${c}</button>`).join('')}</div><button id="start">Oyunu başlat</button><p>Her takımda en az 1 kişi olmalı.</p>`:'<p>Oda sahibinin başlatması bekleniyor.</p>'}
+else if(v.phase=='ready')h=`${scores(v)}<p>Tur ${v.round} / ${v.max}</p><h2>Anlatıcı: ${esc(v.who)}</h2>`+(v.narr?'<button id="go">Süreyi başlat</button>':`<p>${v.t==v.team?'Tahmin etmeye hazırlan.':'Kartı göreceksin, yasakları takip et.'}</p>`);
+else if(v.phase=='turn'){end=host?v.end:best<1e9?v.end-off:Date.now()+v.ms;h=`${scores(v)}<span class="time" id="t">${Math.max(0,Math.ceil((end-Date.now())/1000))}</span>`;
+h+=v.card?`<div class="card ${v.card.g?'gold':''}">${v.card.g?'<div class="tag">★ ALTIN KART · 3 PUAN ★</div>':''}<div class="word">${esc(v.card.w)}</div><ul>${v.card.t.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:`<h2>${esc(v.who)} anlatıyor</h2><p>Tahminini sesli söyle!</p>`;
+if(v.narr)h+=`<div class="acts"><button id="tabu" style="background:var(--red)">Tabu</button><button id="skip" style="background:#7a62c9" ${v.left?'':'disabled'}>Pas (${v.left})</button><button id="ok" style="background:var(--green)">Doğru</button></div>`;
+else if(v.card)h+='<button id="tabu" style="background:var(--red);color:#fff">TABU!</button>'}
+else if(v.phase=='sum')h=`<h2>Süre bitti!</h2>${scores(v)}<div class="box">${v.log.map(x=>`<div class="log"><span>${x.w}</span><span>${x.l}</span></div>`).join('')||'Kart oynanmadı.'}</div>`+(host?'<button id="next">Sıradaki tur</button>':'<p>Oda sahibi devam edecek.</p>');
+else h=`<h2>Kazanan: ${esc(v.tn[v.score[0]>v.score[1]?0:1])}</h2>${scores(v)}`+(host?'<button id="lobby">Tekrar oyna</button>':'');
+show(h+exit);
+const wait_=cool-Date.now(),tb=$('tabu');if(tb&&wait_>0){tb.disabled=true;setTimeout(()=>tb.disabled=false,wait_)}
+app.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const c=b.dataset.c;pick.has(c)?pick.delete(c):pick.add(c);b.classList.toggle('alt',!pick.has(c));b.setAttribute('aria-pressed',pick.has(c));$('start').disabled=!pick.size});
+if($('start'))$('start').disabled=!pick.size;
+for(const a of ['go','ok','skip','tabu','next','lobby','mix'])on(a,()=>send({a}));
+if(typing!==null&&$('tn')){$('tn').value=typing;$('tn').focus()}
+if($('tn'))$('tn').onchange=e=>send({a:'tname',v:e.target.value});
+on('sw',()=>send({a:'team',t:1-v.t}));on('start',()=>send({a:'start',dur:+$('dur').value,pas:+$('pas').value,max:+$('max').value,cats:[...pick]}));
+on('copy',e=>navigator.clipboard?.writeText(location.href.split('#')[0]+'#'+v.code).then(()=>e.target.textContent='Kopyalandı',()=>e.target.textContent='Kod: '+v.code));
+on('exit',()=>reset())}
+home();
+</script></body></html>
