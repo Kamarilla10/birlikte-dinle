@@ -9,18 +9,23 @@ input,button{font:inherit;color:inherit;border:1px solid #ffffff20;border-radius
 input{width:100%;margin-bottom:8px}button{cursor:pointer;margin:4px 4px 0 0}
 .main{background:#e0a071;color:#2a1220;font-weight:700}
 #word{font-size:1.6rem;font-weight:700;color:#e0a071;margin:0}ul{list-style:none;padding:0;margin:0}a{color:#e0a071}
+#rooms button{display:block;width:100%;text-align:left}
+#choose{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#choose button{margin:0;border-radius:16px}#choose button b{display:block;font-size:1.5rem;color:#e0a071}
+#choose button.picked{border:2px solid #e0a071;background:#e0a07130}#choose button:disabled{cursor:default;opacity:.75}
 </style></head><body>
 <a href="/">← Ana sayfa</a>
 <h1>Sahtekârı Bul</h1>
 <p id="info">Biri hariç herkes aynı kelimeyi görür. En az 3 kişi.</p>
 <section id="enter">
   <input id="name" maxlength="20" placeholder="Adın"><input id="room" maxlength="20" placeholder="Oda kodu (arkadaşlarınla aynısını yaz)">
-  <button class="main" id="join">Odaya gir</button>
+  <button class="main" id="join">Oda oluştur / gir</button>
+  <p><b>Açık odalar</b></p><div id="rooms">Henüz oda yok.</div>
 </section>
 <div id="game" hidden>
   <section><p id="word"></p><div id="status"></div>
     <div id="write" hidden><input id="text" maxlength="40"><button class="main" id="ok">Gönder</button></div>
-    <div id="choose"></div><button class="main" id="start" hidden></button></section>
+    <button id="ready" hidden></button><div id="choose"></div><button class="main" id="start" hidden></button></section>
   <section><b>İpuçları</b><ul id="clues"></ul></section>
   <section><b>Oyuncular</b><ul id="players"></ul></section>
 </div>
@@ -35,6 +40,16 @@ $('join').onclick = () => {
   socket.emit('join', $('room').value, $('name').value);
 };
 $('start').onclick = () => socket.emit('start');
+$('ready').onclick = () => socket.emit('ready');
+socket.on('rooms', all => {
+  if (!all.length) return $('rooms').textContent = 'Henüz oda yok.';
+  $('rooms').replaceChildren(...all.map(r => {
+    const b = item('button', r.name + ' · ' + r.count + ' kişi' + (r.open ? '' : ' · oyunda'));
+    b.disabled = !r.open;
+    b.onclick = () => { $('room').value = r.name; $('join').click(); };
+    return b;
+  }));
+});
 $('ok').onclick = () => { socket.emit(state.phase === 'guess' ? 'guess' : 'clue', $('text').value); $('text').value = ''; };
 $('text').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('ok').click(); };
 socket.on('problem', t => $('info').textContent = t);
@@ -56,9 +71,15 @@ socket.on('state', s => {
   const writing = (s.phase === 'clue' && s.turn === s.me) || (s.phase === 'guess' && s.spy);
   $('write').hidden = !writing;
   $('text').placeholder = s.phase === 'guess' ? 'Kelime neydi?' : 'İpucun';
-  const mine = s.players.find(p => p.id === s.me);
-  $('choose').replaceChildren(...(s.phase === 'vote' && !mine.voted ? s.players.filter(p => p.id !== s.me).map(p => {
-    const b = item('button', p.name); b.onclick = () => socket.emit('vote', p.id); return b;
+  $('ready').hidden = s.phase !== 'clue';
+  $('ready').textContent = (s.iAmReady ? '✓ ' : '') + 'Tahmin et (' + s.ready + '/' + s.need + ')';
+  $('choose').replaceChildren(...(['vote', 'guess', 'end'].includes(s.phase) ? s.players.map(p => {
+    const b = item('button', p.name + (p.id === s.me ? ' (sen)' : ''));
+    b.prepend(item('b', p.got + ' oy'));
+    if (p.id === s.myVote) b.className = 'picked';
+    b.disabled = s.phase !== 'vote' || p.id === s.me;
+    b.onclick = () => socket.emit('vote', p.id);
+    return b;
   }) : []));
   $('start').hidden = !(s.host === s.me && (s.phase === 'lobby' || s.phase === 'end'));
   $('start').textContent = s.phase === 'end' ? 'Yeni tur' : 'Başlat';
