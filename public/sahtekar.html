@@ -9,12 +9,20 @@ input,button{font:inherit;color:inherit;border:1px solid #ffffff20;border-radius
 input{width:100%;margin-bottom:8px}button{cursor:pointer;margin:4px 4px 0 0}
 .main{background:#e0a071;color:#2a1220;font-weight:700}
 #word{font-size:1.6rem;font-weight:700;color:#e0a071;margin:0}ul{list-style:none;padding:0;margin:0}a{color:#e0a071}
+#banner{text-align:center;border-radius:24px;padding:24px 16px;margin-top:12px;border:2px solid;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+#banner.win{background:linear-gradient(160deg,#1f7a55,#0f3b30);border-color:#5ee0a8}
+#banner.lose{background:linear-gradient(160deg,#8d2848,#3b0f22);border-color:#ff8aa8}
+#face{font-size:3.5rem;line-height:1.2}#verdict{font-size:2.2rem;margin:4px 0;letter-spacing:.04em}
+#why{margin:0;opacity:.9}#reveal{margin:14px 0 0;padding:10px;border-radius:14px;background:#0004;font-weight:700}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){#banner{animation:none}}
 #rooms button{display:block;width:100%;text-align:left}
 #choose{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #choose button{margin:0;border-radius:16px}#choose button b{display:block;font-size:1.5rem;color:#e0a071}
 #choose button.picked{border:2px solid #e0a071;background:#e0a07130}#choose button:disabled{cursor:default;opacity:.75}
+body{max-width:none;padding-top:48px}body>h1,body>p,#enter,#game{max-width:488px;margin-left:auto;margin-right:auto}
 </style></head><body>
-<a href="/">← Ana sayfa</a>
+<a href="/" style="position:absolute;top:12px;left:16px;text-decoration:none;">← Ana sayfa</a>
 <h1>Sahtekârı Bul</h1>
 <p id="info">Biri hariç herkes aynı kelimeyi görür. En az 3 kişi.</p>
 <section id="enter">
@@ -23,6 +31,7 @@ input{width:100%;margin-bottom:8px}button{cursor:pointer;margin:4px 4px 0 0}
   <p><b>Açık odalar</b></p><div id="rooms">Henüz oda yok.</div>
 </section>
 <div id="game" hidden>
+  <div id="banner" role="status" hidden><div id="face"></div><h2 id="verdict"></h2><p id="why"></p><p id="reveal"></p></div>
   <section><p id="word"></p><div id="status"></div>
     <div id="write" hidden><input id="text" maxlength="40"><button class="main" id="ok">Gönder</button></div>
     <button id="ready" hidden></button><div id="choose"></div><button class="main" id="start" hidden></button></section>
@@ -66,8 +75,20 @@ socket.on('state', s => {
     clue: s.turn === s.me ? 'Sıra sende: kısa bir ipucu yaz.' : nameOf(s.turn) + ' ipucu yazıyor...',
     vote: 'Sahtekâr kim? Oyunu ver.',
     guess: s.spy ? 'Yakalandın! Kelimeyi bilirsen yine kazanırsın.' : nameOf(s.spyId) + ' yakalandı, kelimeyi tahmin ediyor...',
-    end: s.result + ' Sahtekâr: ' + nameOf(s.spyId)
+    end: ''
   }[s.phase];
+  const done = s.phase === 'end';
+  $('banner').hidden = !done;
+  if (done) {
+    const won = s.spy === s.spyWon;
+    $('banner').className = won ? 'win' : 'lose';
+    $('face').textContent = won ? '🏆' : '💀';
+    $('verdict').textContent = won ? 'KAZANDIN!' : 'KAYBETTİN';
+    $('why').textContent = s.result;
+    $('reveal').textContent = '🕵️ Sahtekâr: ' + nameOf(s.spyId) + '  ·  Kelime: ' + s.word;
+  }
+  $('word').hidden = done;
+  if (s.phase === 'clue') $('status').textContent += '  Sıra: ' + s.order.map(nameOf).join(' → ');
   const writing = (s.phase === 'clue' && s.turn === s.me) || (s.phase === 'guess' && s.spy);
   $('write').hidden = !writing;
   $('text').placeholder = s.phase === 'guess' ? 'Kelime neydi?' : 'İpucun';
