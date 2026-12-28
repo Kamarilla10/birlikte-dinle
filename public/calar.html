@@ -88,10 +88,6 @@ section{background:#11071ef2;border-color:#ffffff12}
 input{background:#ffffff0a}
 </style><style>
 body{padding-top:0}#ust{padding:10px 0}
-.np{display:flex;align-items:center;gap:12px;margin:14px 2px 8px}.np #now{margin:0;text-align:left;min-width:0;overflow-wrap:anywhere}
-#plak{flex:none;width:58px;height:58px;border-radius:50%;background:#111 center/cover;box-shadow:0 0 0 4px #111,0 6px 16px #0009;-webkit-mask:radial-gradient(circle,transparent 5px,#000 6px);mask:radial-gradient(circle,transparent 5px,#000 6px);animation:don 6s linear infinite paused}
-#plak.don{animation-play-state:running}.eco #plak,#plak.bos{display:none}
-@keyframes don{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#plak{animation:none}}
 </style></head><body>
 <script src="/ust.js"></script>
 <div id="bg"></div>
@@ -101,7 +97,7 @@ body{padding-top:0}#ust{padding:10px 0}
 <div id="lobby">
   
   <div class="search"><input id="nick" maxlength="20" placeholder="Adın (odaya girmek için gerekli)" aria-label="Adın"></div>
-  <div class="search"><input id="rname" maxlength="30" placeholder="Oda adı"><input id="rpass" type="password" maxlength="30" placeholder="Şifre (isteğe bağlı)"><button id="create">Oda oluştur</button></div>
+  <div class="search"><input id="rname" maxlength="30" placeholder="Oda adı (isteğe bağlı)"><input id="rpass" type="password" maxlength="30" placeholder="Şifre (isteğe bağlı)"><button id="create">Oda oluştur</button></div>
   <section><h2>Odalar</h2><ol id="rooms"></ol></section>
 </div>
 <main id="app" hidden>
@@ -110,9 +106,9 @@ body{padding-top:0}#ust{padding:10px 0}
   <div class="cols">
   <section>
     <div id="player"></div>
-    <div class="np"><div id="plak" class="bos" aria-hidden="true"></div><p id="now">Sırada şarkı yok</p></div>
+    <p id="now">Sırada şarkı yok</p>
     <input id="bar" type="range" min="0" max="1000" value="0" aria-label="Şarkıda ileri geri sar"><div id="time">0:00 / 0:00</div>
-    <div class="row ctl"><button id="shuffle" aria-label="Karıştır" title="Karıştır"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c5 0 7-10 12-10h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button><button id="play" aria-label="Oynat veya duraklat">⏯</button><button id="next" aria-label="Sonraki">⏭</button><button id="loop" aria-label="Tekrarla: kapalı" title="Tekrarla: kapalı"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M17 3l4 3-4 3M3 12V9a3 3 0 0 1 3-3h15M7 21l-4-3 4-3M21 12v3a3 3 0 0 1-3 3H3"/></svg><small></small></button></div>
+    <div class="row ctl"><button id="shuffle" aria-label="Karıştır" title="Karıştır"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c5 0 7-10 12-10h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button><button id="play" aria-label="Oynat" title="Oynat"></button><button id="next" aria-label="Sonraki">⏭</button><button id="loop" aria-label="Tekrarla: kapalı" title="Tekrarla: kapalı"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M17 3l4 3-4 3M3 12V9a3 3 0 0 1 3-3h15M7 21l-4-3 4-3M21 12v3a3 3 0 0 1-3 3H3"/></svg><small></small></button></div>
     <div class="row"><label for="vol">Ses</label><input id="vol" type="range" min="0" max="100" value="70"></div>
   </section>
   <section><h2>Sıradakiler</h2><div class="row" style="margin:0 0 10px"><button id="clear">Tümünü temizle</button></div><ol id="list"></ol>
@@ -185,11 +181,13 @@ socket.on('rooms', all => {
 $('create').onclick = () => {
   if (!$('nick').value.trim()) { $('nick').focus(); return $('info').textContent = 'Önce adını yaz.'; }
   const name = $('rname').value.trim(), p = $('rpass').value;
-  if (!name) return $('info').textContent = 'Önce oda adı yaz.';
   socket.emit('create', name, p, id => id ? enter(id, !!p, p) : $('info').textContent = 'Oda oluşturulamadı.');
 };
 $('home').onclick = () => { location.href = location.pathname; };
 socket.on('state', s => { Object.assign(titles, s.titles); state = s; got = Date.now();
+  const on = s.playing, act = on ? 'Duraklat' : 'Oynat';
+  $('play').title = $('play').ariaLabel = act;
+  $('play').innerHTML = '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:block;margin:auto"><path d="' + (on ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5l11 7-11 7z') + '"/></svg>';
   const mode = 'Tekrarla: ' + ['kapalı', 'tüm sıra', 'tek şarkı'][s.loop];
   $('loop').className = s.loop ? 'on' : ''; $('loop').title = $('loop').ariaLabel = mode;
   $('loop').querySelector('small').textContent = s.loop === 2 ? '1' : ''; if (ready) apply(); draw(); });
@@ -286,9 +284,6 @@ setInterval(() => {
   if (document.hidden || !ready || !state) return;
   const v = state.queue[state.index], t = v ? player.getCurrentTime() || 0 : 0, d = v ? player.getDuration() || 0 : 0;
   $('now').textContent = v ? titles[v] || 'Yükleniyor...' : 'Sırada şarkı yok';
-  const disc = $('plak'), cover = v ? 'url("https://i.ytimg.com/vi/' + v + '/mqdefault.jpg")' : '';
-  if (disc.dataset.v !== String(v)) { disc.dataset.v = v; disc.style.backgroundImage = cover; }
-  disc.className = v ? (state.playing ? 'don' : '') : 'bos';
   if (!scrubbing) $('bar').value = d ? Math.round(t / d * 1000) : 0;
   if (!scrubbing) $('time').textContent = clock(t) + ' / ' + clock(d);
 }, 500);

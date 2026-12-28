@@ -14,7 +14,7 @@
 html[data-tema=gece] body::before,html[data-tema=gece] body::after,html[data-tema=gece] #bg{filter:hue-rotate(-52deg)}
 html[data-tema=yesil] body::before,html[data-tema=yesil] body::after,html[data-tema=yesil] #bg{filter:hue-rotate(-125deg)}
 html[data-tema=gece]{background:#030712}html[data-tema=yesil]{background:#020d09}
-html[data-tema=gece] body:has(#bg){background:#030712}html[data-tema=yesil] body:has(#bg){background:#020d09}
+html[data-tema=gece] body:has(#bg),html[data-tema=yesil] body:has(#bg){background:transparent}
 html[data-tema=gece] section{background:#08101ff2}html[data-tema=yesil] section{background:#061610f2}
 html[data-tema=gece] body.menu{background:radial-gradient(700px 420px at 50% -10%,#142f66,transparent),#030712}
 html[data-tema=yesil] body.menu{background:radial-gradient(700px 420px at 50% -10%,#0f4a35,transparent),#020d09}

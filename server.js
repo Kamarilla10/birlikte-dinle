@@ -85,7 +85,13 @@ io.on('connection', s => {
   s.on('create', (name, pass, done) => {
     if (typeof done !== 'function') return;
     name = String(name || '').trim().slice(0, 30);
-    if (!name || rooms.size >= 50) return done(null);
+    if (rooms.size >= 50) return done(null);
+    if (!name) { // boştaki en küçük numara
+      const used = new Set([...rooms.values()].map(x => x.name));
+      let n = 1;
+      while (used.has('Oda ' + n)) n++;
+      name = 'Oda ' + n;
+    }
     const key = Math.random().toString(36).slice(2, 10);
     rooms.set(key, { name, pass: String(pass || '').slice(0, 30), queue: [], index: 0, playing: false, pos: 0, at: now(), people: 0, empty: now() });
     lobby(); done(key);
