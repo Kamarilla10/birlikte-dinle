@@ -105,4 +105,5 @@ module.exports = nsp => {
       send(g); lobby();
     });
   });
+  return list; // ana menüdeki canlı sayılar için
 };

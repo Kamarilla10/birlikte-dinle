@@ -3,7 +3,11 @@ const app = express();
 const http = require('http').createServer(app);
 const io = require('socket.io')(http);
 app.use(express.static(__dirname + '/public'));
-require('./sahtekar')(io.of('/sahtekar'));
+const spyRooms = require('./sahtekar')(io.of('/sahtekar'));
+app.get('/durum', (req, res) => {
+  const sum = (all, key) => ({ rooms: all.length, people: all.reduce((n, x) => n + x[key], 0) });
+  res.json({ calar: sum([...rooms.values()], 'people'), sahtekar: sum(spyRooms(), 'count') });
+});
 
 const rooms = new Map();
 const now = () => Date.now();
