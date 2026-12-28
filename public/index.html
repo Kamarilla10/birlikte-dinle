@@ -22,7 +22,7 @@ u{text-decoration:none;color:var(--c);font-size:1.6rem}
 body{padding-top:70px}#logo{border-radius:50%;box-shadow:0 0 0 4px #ffffff1f,0 16px 40px #0009;margin-bottom:10px}h1{font-size:3rem}
 </style></head><body class="menu">
 <script src="/ust.js"></script>
-<img id="logo" alt="" width="104" height="104">
+<img id="logo" alt="Ckör" role="button" tabindex="0" draggable="false" width="104" height="104">
 <h1>Ckör</h1>
 <p class="sub">Arkadaşlarını topla, birini seç.</p>
 <main>
@@ -41,5 +41,58 @@ async function live() {
 }
 addEventListener('pageshow', live);
 document.addEventListener('visibilitychange', () => document.hidden || live());
+</script>
+<style>
+#logo{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.kivilcim{position:fixed;width:9px;height:9px;margin:-4px;border-radius:50%;pointer-events:none;z-index:9}
+</style>
+<script>
+// gizli sürpriz: hızlıca 7 kez dokun
+(() => {
+  const logo = document.getElementById('logo');
+  let count = 0, last = 0, angle = 0, busy = false, audio;
+  function pop() {
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+      o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(60, t + .18);
+      g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + .2);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .22);
+    } catch {}
+  }
+  function boom() {
+    const box = logo.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+    logo.style.visibility = 'hidden';
+    pop();
+    for (let i = 0; i < 44; i++) {
+      const dot = document.createElement('span'), a = i / 44 * Math.PI * 2, far = 70 + Math.random() * 110;
+      dot.className = 'kivilcim';
+      dot.style.cssText = 'left:' + x + 'px;top:' + y + 'px;background:hsl(' + Math.random() * 360 + ' 90% 65%)';
+      document.body.append(dot);
+      dot.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + Math.cos(a) * far + 'px,' + (Math.sin(a) * far + 40) + 'px) scale(.2)', opacity: 0 }],
+        { duration: 700 + Math.random() * 500, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' }).onfinish = () => dot.remove();
+    }
+    setTimeout(() => {
+      logo.style.visibility = '';
+      logo.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: .75 }, { transform: 'scale(1)' }], { duration: 900, easing: 'ease-out' })
+        .onfinish = () => { busy = false; };
+    }, 2000);
+  }
+  function tap() {
+    if (busy) return;
+    const now = Date.now();
+    count = now - last < 600 ? count + 1 : 1;
+    last = now;
+    if (count < 7) {
+      const from = angle; angle += 360;
+      logo.animate([{ transform: 'rotate(' + from + 'deg)' }, { transform: 'rotate(' + angle + 'deg)' }], { duration: Math.max(180, 600 - count * 70), easing: 'ease-out' });
+      return;
+    }
+    busy = true; count = 0;
+    logo.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(2880deg) scale(1.25)' }], { duration: 1100, easing: 'cubic-bezier(.6,0,1,.6)' }).onfinish = boom;
+  }
+  logo.onclick = tap;
+  logo.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } };
+})();
 </script>
 </body></html>
