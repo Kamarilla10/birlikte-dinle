@@ -40,6 +40,17 @@ input{width:100%}select{min-width:110px}
 p{margin:0;color:var(--soft)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.chip{font-size:16px;padding:8px 14px}
 .gold{border-color:#c88a00;box-shadow:0 0 28px #ffc93c}.gold .word,.tag{background:linear-gradient(100deg,#f7b500,#fff0a8,#f7b500)}.tag{font-weight:800;font-size:14px;padding-top:8px}
+</style><link rel="stylesheet" href="/arka.css">
+<style>
+:root{--panel:#160a27eb;--soft:#bcaed8}
+.box,.score{border:1px solid #ffffff17;box-shadow:0 14px 34px #0006}
+.score{border-width:3px}.score.on{box-shadow:0 0 22px #ffd23f55}
+.alt{border:1px solid #ffffff1f}
+button{transition:filter .15s,transform .1s}button:hover{filter:brightness(1.1)}
+.card{box-shadow:0 22px 50px #000a;animation:gel .25s ease-out}
+.card li{letter-spacing:.02em}
+@keyframes gel{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.card{animation:none}}
 </style></head><body><a href="/" style="display:inline-block;margin:12px 16px 0;color:#ffd23f;text-decoration:none">← Ana sayfa</a><main id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>

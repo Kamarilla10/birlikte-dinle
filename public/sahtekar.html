@@ -21,6 +21,25 @@ input{width:100%;margin-bottom:8px}button{cursor:pointer;margin:4px 4px 0 0}
 #choose button{margin:0;border-radius:16px}#choose button b{display:block;font-size:1.5rem;color:#e0a071}
 #choose button.picked{border:2px solid #e0a071;background:#e0a07130}#choose button:disabled{cursor:default;opacity:.75}
 body{max-width:none;padding-top:48px}body>h1,body>p,#enter,#game{max-width:488px;margin-left:auto;margin-right:auto}
+</style><link rel="stylesheet" href="/arka.css">
+<style>
+h1{text-align:center;font-size:2.1rem;letter-spacing:-.02em;margin:8px auto}#info{text-align:center;color:#bcaed8}
+section{background:#160a27eb;border-color:#ffffff17;border-radius:24px;box-shadow:0 14px 34px #0006;animation:gel .3s ease-out}
+.main{background:linear-gradient(135deg,#eab48a,#d28a62);border:0}
+.secret{text-align:center;border-radius:20px;padding:22px 12px;margin-bottom:12px;border:2px solid #e0a071;background:linear-gradient(150deg,#3a1d60,#1c0c32)}
+.secret::before{content:"GİZLİ KELİME";display:block;font-size:.72rem;letter-spacing:.2em;color:#bcaed8}
+.secret:has(#word[hidden]){display:none}
+#word{font-size:2rem;color:#ffd0a8;overflow-wrap:anywhere}
+#status{text-align:center;font-weight:600;margin-bottom:10px}
+#clues li{width:fit-content;max-width:90%;margin:8px 0;padding:9px 14px;border-radius:18px 18px 18px 4px;background:#ffffff12;overflow-wrap:anywhere}
+#clues:empty::after{content:"Henüz ipucu yok.";color:#bcaed8}
+#players li{display:flex;align-items:center;gap:10px;padding:9px 10px;margin-top:6px;border-radius:16px;border:1px solid transparent;background:#ffffff0a;overflow-wrap:anywhere}
+#players li.turn{border-color:#e0a071;box-shadow:0 0 18px #e0a07155}
+#players small{margin-left:auto;white-space:nowrap;color:#e0a071;font-weight:700}
+.av{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;font-weight:800;color:#160a27}
+#choose .av{margin:0 auto 6px;width:48px;height:48px;font-size:1.2rem}#choose button{padding:14px 8px;overflow-wrap:anywhere}#choose button b{font-size:1.1rem}
+@keyframes gel{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){section{animation:none}}
 </style></head><body>
 <a href="/" style="position:absolute;top:12px;left:16px;text-decoration:none;">← Ana sayfa</a>
 <h1>Sahtekârı Bul</h1>
@@ -32,7 +51,7 @@ body{max-width:none;padding-top:48px}body>h1,body>p,#enter,#game{max-width:488px
 </section>
 <div id="game" hidden>
   <div id="banner" role="status" hidden><div id="face"></div><h2 id="verdict"></h2><p id="why"></p><p id="reveal"></p></div>
-  <section><p id="word"></p><div id="status"></div>
+  <section><div class="secret"><p id="word"></p></div><div id="status"></div>
     <div id="write" hidden><input id="text" maxlength="40"><button class="main" id="ok">Gönder</button></div>
     <button id="ready" hidden></button><div id="choose"></div><button class="main" id="start" hidden></button></section>
   <section><b>İpuçları</b><ul id="clues"></ul></section>
@@ -43,6 +62,13 @@ body{max-width:none;padding-top:48px}body>h1,body>p,#enter,#game{max-width:488px
 const $ = id => document.getElementById(id), socket = io('/sahtekar');
 let state;
 const item = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+// her oyuncuya adından sabit bir renk
+function avatar(name) {
+  const a = item('span', [...name][0].toLocaleUpperCase('tr'));
+  a.className = 'av';
+  a.style.background = 'hsl(' + [...name].reduce((n, c) => n * 31 + c.codePointAt(0) >>> 0, 7) % 360 + ' 75% 72%)';
+  return a;
+}
 try { $('name').value = localStorage.getItem('nick') || ''; } catch {}
 $('join').onclick = () => {
   if (!$('name').value.trim() || !$('room').value.trim()) return $('info').textContent = 'Adını ve oda kodunu yaz.';
@@ -96,7 +122,7 @@ socket.on('state', s => {
   $('ready').textContent = (s.iAmReady ? '✓ ' : '') + 'Tahmin et (' + s.ready + '/' + s.need + ')';
   $('choose').replaceChildren(...(['vote', 'guess', 'end'].includes(s.phase) ? s.players.map(p => {
     const b = item('button', p.name + (p.id === s.me ? ' (sen)' : ''));
-    b.prepend(item('b', p.got + ' oy'));
+    b.prepend(avatar(p.name), item('b', p.got + ' oy'));
     if (p.id === s.myVote) b.className = 'picked';
     b.disabled = s.phase !== 'vote' || p.id === s.me;
     b.onclick = () => socket.emit('vote', p.id);
@@ -105,6 +131,11 @@ socket.on('state', s => {
   $('start').hidden = !(s.host === s.me && (s.phase === 'lobby' || s.phase === 'end'));
   $('start').textContent = s.phase === 'end' ? 'Yeni tur' : 'Başlat';
   $('clues').replaceChildren(...s.clues.map(c => item('li', c.name + ': ' + c.text)));
-  $('players').replaceChildren(...s.players.map(p => item('li', p.name + ' · ' + p.score + ' puan' + (s.phase === 'vote' && p.voted ? ' ✓' : ''))));
+  $('players').replaceChildren(...s.players.map(p => {
+    const li = item('li', ''), score = item('small', p.score + ' puan' + (s.phase === 'vote' && p.voted ? ' ✓' : ''));
+    li.className = p.id === s.turn ? 'turn' : '';
+    li.append(avatar(p.name), p.name + (p.id === s.me ? ' (sen)' : ''), score);
+    return li;
+  }));
 });
 </script></body></html>
