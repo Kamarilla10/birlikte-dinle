@@ -86,9 +86,16 @@ body{background:radial-gradient(900px 500px at 50% -10%,#2b104c,transparent),#08
 #bg{opacity:.38}
 section{background:#11071ef2;border-color:#ffffff12}
 input{background:#ffffff0a}
+</style><style>
+body{padding-top:0}#ust{padding:10px 0}
+.np{display:flex;align-items:center;gap:12px;margin:14px 2px 8px}.np #now{margin:0;text-align:left;min-width:0;overflow-wrap:anywhere}
+#plak{flex:none;width:58px;height:58px;border-radius:50%;background:#111 center/cover;box-shadow:0 0 0 4px #111,0 6px 16px #0009;-webkit-mask:radial-gradient(circle,transparent 5px,#000 6px);mask:radial-gradient(circle,transparent 5px,#000 6px);animation:don 6s linear infinite paused}
+#plak.don{animation-play-state:running}.eco #plak,#plak.bos{display:none}
+@keyframes don{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#plak{animation:none}}
 </style></head><body>
+<script src="/ust.js"></script>
 <div id="bg"></div>
-<a href="/" style="position:absolute;top:12px;left:16px;text-decoration:none;color:var(--ac)">← Ana sayfa</a>
+
 <header><h1><button id="home" aria-label="Odalara dön" title="Odalar"><span class="note">♫</span><span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></span></button> <span style="color:var(--ac)">Ckör</span> Çalar</h1><div><button id="eco"></button> <span><button id="tochat" hidden>Sohbet</button> <button id="copy" hidden>Davet linki</button></span></div></header>
 <p id="info">Bir oda seç ya da yeni oda oluştur.</p>
 <div id="lobby">
@@ -103,7 +110,7 @@ input{background:#ffffff0a}
   <div class="cols">
   <section>
     <div id="player"></div>
-    <p id="now">Sırada şarkı yok</p>
+    <div class="np"><div id="plak" class="bos" aria-hidden="true"></div><p id="now">Sırada şarkı yok</p></div>
     <input id="bar" type="range" min="0" max="1000" value="0" aria-label="Şarkıda ileri geri sar"><div id="time">0:00 / 0:00</div>
     <div class="row ctl"><button id="shuffle" aria-label="Karıştır" title="Karıştır"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c5 0 7-10 12-10h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button><button id="play" aria-label="Oynat veya duraklat">⏯</button><button id="next" aria-label="Sonraki">⏭</button><button id="loop" aria-label="Tekrarla: kapalı" title="Tekrarla: kapalı"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M17 3l4 3-4 3M3 12V9a3 3 0 0 1 3-3h15M7 21l-4-3 4-3M21 12v3a3 3 0 0 1-3 3H3"/></svg><small></small></button></div>
     <div class="row"><label for="vol">Ses</label><input id="vol" type="range" min="0" max="100" value="70"></div>
@@ -279,6 +286,9 @@ setInterval(() => {
   if (document.hidden || !ready || !state) return;
   const v = state.queue[state.index], t = v ? player.getCurrentTime() || 0 : 0, d = v ? player.getDuration() || 0 : 0;
   $('now').textContent = v ? titles[v] || 'Yükleniyor...' : 'Sırada şarkı yok';
+  const disc = $('plak'), cover = v ? 'url("https://i.ytimg.com/vi/' + v + '/mqdefault.jpg")' : '';
+  if (disc.dataset.v !== String(v)) { disc.dataset.v = v; disc.style.backgroundImage = cover; }
+  disc.className = v ? (state.playing ? 'don' : '') : 'bos';
   if (!scrubbing) $('bar').value = d ? Math.round(t / d * 1000) : 0;
   if (!scrubbing) $('time').textContent = clock(t) + ' / ' + clock(d);
 }, 500);

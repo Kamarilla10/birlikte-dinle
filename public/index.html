@@ -18,8 +18,12 @@ em{display:block;font-style:normal;font-size:.8rem;font-weight:600;color:var(--c
 u{text-decoration:none;color:var(--c);font-size:1.6rem}
 @keyframes in{from{opacity:0;transform:translateY(12px)}}
 @media(prefers-reduced-motion:reduce){a{animation:none;transition:none}}
-</style></head><body>
-<h1>Ne yapıyoruz?</h1>
+#ust{position:absolute;top:0;left:0;right:0;justify-content:flex-end}#ust strong{display:none}
+body{padding-top:70px}#logo{border-radius:50%;box-shadow:0 0 0 4px #ffffff1f,0 16px 40px #0009;margin-bottom:10px}h1{font-size:3rem}
+</style></head><body class="menu">
+<script src="/ust.js"></script>
+<img id="logo" alt="" width="104" height="104">
+<h1>Ckör</h1>
 <p class="sub">Arkadaşlarını topla, birini seç.</p>
 <main>
 <a href="/calar.html"><i aria-hidden="true">🎵</i><span><b>Ckör Çalar</b><small>Birlikte müzik dinle</small><em id="calar"></em></span><u aria-hidden="true">›</u></a>
@@ -27,6 +31,7 @@ u{text-decoration:none;color:var(--c);font-size:1.6rem}
 <a href="/sahtekar.html"><i aria-hidden="true">🕵️</i><span><b>Sahtekârı Bul</b><small>Kelimeyi bilmeyeni yakala</small><em id="sahtekar"></em></span><u aria-hidden="true">›</u></a>
 </main>
 <script>
+document.getElementById('logo').src = document.querySelector('link[rel="apple-touch-icon"], link[rel="icon"]').href;
 // sürekli sorgu yok: yalnızca açılışta ve sayfaya geri dönünce
 async function live() {
   try {

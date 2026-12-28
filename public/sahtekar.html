@@ -40,8 +40,15 @@ section{background:#160a27eb;border-color:#ffffff17;border-radius:24px;box-shado
 #choose .av{margin:0 auto 6px;width:48px;height:48px;font-size:1.2rem}#choose button{padding:14px 8px;overflow-wrap:anywhere}#choose button b{font-size:1.1rem}
 @keyframes gel{from{opacity:0;transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){section{animation:none}}
+</style><style>
+.secret{cursor:pointer;user-select:none;min-height:112px;transition:transform .18s}
+.secret.cevir{transform:rotateY(90deg)}
+.secret.kapali{background:repeating-linear-gradient(45deg,#2a1248 0 12px,#20103a 12px 24px)}
+.secret.kapali::before{content:"DOKUN VE GÖR"}
+.secret.kapali #word{visibility:hidden}
 </style></head><body>
-<a href="/" style="position:absolute;top:12px;left:16px;text-decoration:none;">← Ana sayfa</a>
+<script src="/ust.js"></script>
+
 <h1>Sahtekârı Bul</h1>
 <p id="info">Biri hariç herkes aynı kelimeyi görür. En az 3 kişi.</p>
 <section id="enter">
@@ -51,7 +58,7 @@ section{background:#160a27eb;border-color:#ffffff17;border-radius:24px;box-shado
 </section>
 <div id="game" hidden>
   <div id="banner" role="status" hidden><div id="face"></div><h2 id="verdict"></h2><p id="why"></p><p id="reveal"></p></div>
-  <section><div class="secret"><p id="word"></p></div><div id="status"></div>
+  <section><div class="secret" id="card" role="button" tabindex="0"><p id="word"></p></div><div id="status"></div>
     <div id="write" hidden><input id="text" maxlength="40"><button class="main" id="ok">Gönder</button></div>
     <button id="ready" hidden></button><div id="choose"></div><button class="main" id="start" hidden></button></section>
   <section><b>İpuçları</b><ul id="clues"></ul></section>
@@ -89,7 +96,18 @@ $('ok').onclick = () => { socket.emit(state.phase === 'guess' ? 'guess' : 'clue'
 $('text').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('ok').click(); };
 socket.on('problem', t => $('info').textContent = t);
 socket.on('disconnect', () => { $('info').textContent = 'Bağlantı koptu, sayfayı yenile.'; });
+let open = false, last = 'lobby';
+const face = () => $('card').classList.toggle('kapali', !open && state.phase !== 'lobby');
+$('card').onclick = () => {
+  if (state.phase === 'lobby') return;
+  $('card').classList.add('cevir');
+  setTimeout(() => { open = !open; face(); $('card').classList.remove('cevir'); }, 180);
+};
+$('card').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('card').click(); } };
 socket.on('state', s => {
+  // yeni tur kapalı kartla başlar
+  if (s.phase === 'lobby' || (s.phase === 'clue' && last !== 'clue')) open = false;
+  last = s.phase;
   state = s;
   $('enter').hidden = true; $('game').hidden = false;
   const nameOf = id => s.players.find(p => p.id === id)?.name;
@@ -114,6 +132,7 @@ socket.on('state', s => {
     $('reveal').textContent = '🕵️ Sahtekâr: ' + nameOf(s.spyId) + '  ·  Kelime: ' + s.word;
   }
   $('word').hidden = done;
+  face();
   if (s.phase === 'clue') $('status').textContent += '  Sıra: ' + s.order.map(nameOf).join(' → ');
   const writing = (s.phase === 'clue' && s.turn === s.me) || (s.phase === 'guess' && s.spy);
   $('write').hidden = !writing;
